@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f3f7fa">
+<title>酒店订阅 · 旅行看板</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{--ink:#142e47;--sub:#5c7287;--teal:#007b76;--rule:#dfe9ed;--pale:#e7f6f3}
+body{margin:0;background:#f3f7fa;color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--teal);text-decoration:none}button,input,select{font:inherit;color:inherit;min-width:0}button,select{cursor:pointer}
+button{border:0;background:none;padding:0;font-weight:600}button:disabled{cursor:default;opacity:.57}
+:focus-visible{outline:3px solid #66c9bd;outline-offset:2px}
+main{width:min(1160px,94%);margin:auto;padding-bottom:36px}
+header,.line,nav,.brand,.action,.right,.items,.legend,.tools,.pill{display:flex;align-items:center;gap:10px}
+header,.line{justify-content:space-between}header{min-height:76px}.brand{font-size:19px;font-weight:700}
+.brand svg{background:var(--teal);padding:6px;border-radius:11px;width:34px;color:white}
+nav{gap:5px;background:#e9eff3;border:1px solid var(--rule);padding:4px;border-radius:13px}
+nav a,nav strong{font-weight:600;color:#516b80;padding:7px 23px;border-radius:9px}
+nav strong,.primary{background:var(--teal);color:white}nav a:hover{background:white}
+.right{font-size:13px;color:var(--sub)}.right button{font-size:12px;color:var(--teal)}
+.hero{position:relative;background:linear-gradient(108deg,#def4ef,#ddf4f9 70%,#c1e9f4);border-radius:22px;overflow:hidden;isolation:isolate;padding:26px 32px 58px}
+.scenery{position:absolute;right:0;bottom:0;height:100%;z-index:-1}
+.hero small{color:#276978;font-size:13px;font-weight:600;letter-spacing:.35px}
+h1{font-size:32px;margin:5px 0 7px;letter-spacing:.7px;line-height:1.35}
+p{margin:0;color:var(--sub)}.hero p{color:#3b6472}.panel,dialog{border-radius:18px;background:white;border:1px solid var(--rule);padding:22px 24px;box-shadow:0 4px 16px #243d5604}
+#finder{position:relative;margin:-37px 16px 26px;box-shadow:0 8px 22px #14375209}
+.fields{display:grid;grid-template-columns:1fr 1.65fr 1.08fr 1.08fr .78fr;gap:12px}
+label,.caption{font-size:12px;font-weight:600;color:#496376;display:block}
+input,select{width:100%;border:1px solid #d9e5e9;border-radius:9px;padding:9px 11px;font-size:14px;background:white;height:43px;margin-top:5px;color:var(--ink);font-weight:500}
+input[type=date]{display:block;appearance:none;text-align:left}input::-webkit-date-and-time-value{text-align:left}
+#kind{display:inline;width:auto;height:20px;padding:0;margin:0;border:0;font-size:12px;font-weight:600;color:var(--teal);vertical-align:bottom}
+.action{margin-top:16px;gap:12px;flex-wrap:wrap}.action select,.action input{margin:0}.action select{width:121px}
+#kids{width:174px}.check{cursor:pointer;display:flex;gap:6px;align-items:center;font-size:14px}.check input{height:17px;width:17px;accent-color:var(--teal)}
+.primary,.soft,.stop,.navpage{border-radius:10px;min-height:40px;padding:9px 16px;font-size:14px;white-space:nowrap}
+.primary:hover:enabled{background:#006761}.primary{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+#search{margin-left:auto;min-width:152px;height:44px}
+.soft,.navpage{background:#ecf7f5;color:#06766f}.stop{background:#f2f5f7;color:#586e7e;font-weight:500}.stop:hover{background:#fdf0eb;color:#ad5529}
+.bar{display:flex;gap:24px;border-bottom:1px solid #dae5eb;margin:0 2px 18px}
+.bar button{color:var(--sub);padding:0 2px 11px;font-size:16px;border-bottom:3px solid transparent}
+.bar button[aria-selected=true]{color:var(--teal);border-color:var(--teal)}
+.bar span{display:inline-block;min-width:22px;padding:1px 6px;border-radius:8px;background:#ddeeea;font-size:12px;margin-left:6px}
+h2{font-size:18px;margin:0}.hint{font-size:13px;color:var(--sub)}.error{padding:12px 15px;margin:15px 0;color:#934921;background:#fff3e2;border-radius:10px}
+#flash{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);font-size:14px;max-width:94%;z-index:9;background:#15394d;color:white;box-shadow:0 6px 20px #1f334927;padding:12px 20px;border-radius:12px;width:max-content}
+#locked{max-width:540px;margin:36px auto}.tools{margin-top:16px;justify-content:flex-end}.tools input{margin:0;flex:1}
+.empty{text-align:center;padding:29px 15px}.empty svg{display:block;margin:0 auto 10px}.empty h2{font-size:17px;margin-bottom:6px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:15px}
+.card{display:flex;flex-direction:column;gap:8px;padding:20px;min-width:0;overflow-wrap:anywhere}
+.card h2{line-height:1.45;font-size:17px}.card .line{align-items:flex-start}
+.score{background:#153e56;color:white;padding:3px 8px;border-radius:8px 8px 8px 2px;white-space:nowrap;font-weight:700}
+.card .rowend{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:auto;padding-top:10px;border-top:1px solid #ecf1f3}
+.price{font-size:24px;font-weight:700;color:var(--teal);letter-spacing:-.35px}
+.items{flex-wrap:wrap;gap:6px;font-size:12px}.pill{display:inline-flex;border-radius:6px;color:#176c6a;background:#eaf7f4;padding:3px 7px;font-size:12px;font-weight:500}
+.muted{color:var(--sub);background:#f1f5f8}.warm{background:#fff2e9;color:#ae5626}
+.card a{font-size:13px;font-weight:500}.rowend .hint{font-size:12px}.card .details{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:3px}
+#pager{justify-content:center;margin:20px 0;gap:16px}footer{margin:19px 2px;color:var(--sub);font-size:12px;line-height:1.8}
+dialog{max-width:min(400px,91vw);color:var(--ink)}dialog::backdrop{background:#0f30464f}dialog p{margin-top:9px}#confirm{background:#b04d30}
+#dates{width:auto;max-width:62%;height:35px;margin:0;padding:5px;font-size:13px}
+#chart{height:235px;position:relative;margin-top:12px;touch-action:pan-y}
+#chart svg{width:100%;height:100%;display:block;overflow:visible}
+#tooltip{position:absolute;pointer-events:none;white-space:pre-line;color:white;background:#113649;border-radius:10px;padding:9px 13px;font-size:12px;max-width:95%}
+.legend{flex-wrap:wrap;gap:8px;margin-top:14px}.legend button{border:1px solid #dce6eb;border-radius:10px;font-size:13px;display:flex;gap:7px;align-items:center;padding:5px 9px;text-align:left;max-width:100%;overflow-wrap:anywhere}
+.legend button[aria-pressed=false]{opacity:.48}
+.dot{background:var(--c);display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+#results,#watch{scroll-margin-top:10px}.quiet{color:var(--sub);font-weight:500;font-size:13px}
+#searching{padding:32px;text-align:center}.loading::before{content:'';display:inline-block;width:13px;height:13px;vertical-align:-2px;border:2px solid #89c8c1;border-right-color:transparent;border-radius:50%;animation:spin 1s linear infinite;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:980px){.scenery{right:-100px}.fields{grid-template-columns:1fr 1fr 1fr}.fields label:nth-child(2){grid-column:span 2}.hero{padding-left:24px}.action{gap:9px}#search{min-width:115px}.panel{padding:18px}.card .rowend{flex-wrap:wrap}}
+@media(max-width:760px){main{width:calc(100% - 28px)}header{min-height:68px;flex-wrap:wrap;gap:9px;padding:12px 0}.brand{font-size:17px}.brand svg{width:30px}.right{font-size:12px}.scenery{width:70%;height:auto;right:-9%}.hero{padding:20px 18px 68px}h1{font-size:25px}.hero p{font-size:12px}.cards{grid-template-columns:1fr}#finder{margin:-26px 5px 21px}.fields{gap:10px}.check{font-size:13px}#search{width:100%}input,select{font-size:16px;padding:7px 8px}#chart{height:200px}}
+@media(max-width:610px){nav{order:3;width:100%}nav a,nav strong{text-align:center;flex:1;padding:6px}.hero{padding:17px 17px 87px;border-radius:17px}.hero small{font-size:12px}.scenery{width:320px;bottom:-17px;right:-12px}h1{font-size:23px;margin:2px 0 4px}.panel{padding:15px;border-radius:15px}#finder{margin:-18px 0 19px}.fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fields label:nth-child(2){grid-column:auto}.fields label:last-child{display:none}.action{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:11px;gap:10px}.action select,#kids{width:100%;font-size:14px;padding:6px}#search{grid-column:span 2}.action #phoneAdults{display:block}.price{font-size:21px}.bar button{font-size:15px}.card h2{font-size:16px}.card .rowend{flex-wrap:nowrap}.card .rowend button{font-size:13px;padding:7px 12px}h2{font-size:16px}.hint{font-size:12px}input[type=date]{font-size:14px;padding:5px}.legend button{font-size:12px}.right{gap:6px}.empty{padding:20px 12px}.right #syncTime{display:none}}
+@media(min-width:611px){#phoneAdults{display:none}}
+@media(max-width:370px){.hero{padding-left:12px}.hero p{font-size:11px}.fields{gap:7px}input[type=date]{font-size:13px}.card .rowend{flex-wrap:wrap}#kids{font-size:12px}}
+@media(max-width:610px){#trend>.line:first-child{flex-wrap:wrap}#dates{max-width:100%;font-size:12px}.action #kids{font-size:13px}#trend .line.hint{flex-wrap:wrap}}
+</style>
+<body><main>
+<header>
+<div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5v15m18-7v7M3 17h18v-4a3 3 0 0 0-3-3h-7v7M3 14h8"/><circle cx="7" cy="10" r="2"/></svg>旅行看板</div>
+<nav><a href="./">机票</a><strong>酒店订阅</strong></nav>
+<div class="right"><span id="syncTime"></span><button id="reload" hidden>刷新</button><button id="logout" hidden>锁定</button></div>
+</header>
+<section class="hero">
+<small>Trip.com　·　酒店比价</small>
+<h1>酒店查价与订阅</h1>
+<p>约每 6 小时查价 · 仅在含税总价创新低时通知</p>
+<svg class="scenery" viewBox="0 0 600 196" aria-hidden="true">
+<defs>
+<linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".4" stop-color="white"/></linearGradient>
+<mask id="fog"><rect width="600" height="196" fill="url(#fade)"/></mask>
+<pattern id="suite" width="19" height="18" patternUnits="userSpaceOnUse"><path fill="#28718a" d="M2 3h13v12H2Z"/><path fill="#70b9c3" d="M8 3h2v12H8Z"/><path stroke="#fffbda" stroke-width="3" d="M0 15h19"/></pattern>
+<g id="palm"><path d="M4 79Q-12 30 0 0" stroke="#35596b" stroke-width="5" fill="none"/><path fill="#11827d" d="M0 0q-24-26-49 4 32-8 49-4-34-3-31 32Q-20 9 0 0q-1-33 36-31Q12-19 0 0q39-25 50 8Q21-3 0 0q32 1 25 29Q16 9 0 0q-25-15-20-36Q-1-24 0 0"/></g>
+</defs>
+<circle cx="237" cy="75" r="48" fill="#ffda94"/><path fill="white" opacity=".72" d="M117 64q24-3 38-8 16-14 34 0 29-3 37 8zM423 38q26-4 32-12 19-12 33 3 13-4 31 9z"/>
+<g mask="url(#fog)"><path fill="#97d4db" d="M0 148 75 111 125 117 192 86 237 116 342 82 474 120 540 72 600 94V196H0Z"/>
+<path fill="#64b7c1" d="M0 135h600v61H0Z"/><path d="M70 144h89m-45 8h87m10-9h58m-23 9h40" stroke="#e5faf8" stroke-width="2"/>
+<path fill="#ffe7bc" d="M190 164q45-34 185-20l225-8v60H82Z"/>
+<path fill="#fff4d9" d="M302 142V70h65V39h72v23h69v80Z"/>
+<path d="M293 72h74m-10-33h91m-9 23h77" stroke="#31687b" stroke-width="6"/>
+<path fill="url(#suite)" d="M309 79h55v62h-55zM374 46h57v94h-57zM444 70h58v71h-58z"/>
+<path fill="#24657c" d="M338 141v-22h138v22z"/><path fill="#ed8157" d="M323 119l27-14h112l26 14Z"/>
+<path fill="#348b87" d="M254 146q30-28 64-13l34 13zm203-1q38-36 70-8 38-32 77-20v29Z"/>
+<use href="#palm" transform="translate(531,56) scale(1.13)"/><use href="#palm" transform="translate(568,88) scale(-.75 .75)"/><use href="#palm" transform="translate(282,93) scale(-.67 .67)"/>
+<path fill="#ef815a" d="M169 130q36-39 75 0Z"/><path fill="#fff9e3" d="M188 130q19-38 37 0z"/><path stroke="#4a7982" stroke-width="3" d="M206 130v23"/>
+<path fill="#2dabb3" d="M241 166q47-19 359-14v42H200Z"/>
+</g></svg></section>
+<section id="locked" class="panel">
+<h2>酒店管理</h2><p id="lockText">正在检查本机授权…</p>
+<form class="tools" id="unlock" hidden><input type="password" required id="pass" aria-label="酒店管理链接" autocomplete="off" placeholder="粘贴酒店管理链接"><button class="primary">解锁</button></form>
+</section>
+<div id="workspace" hidden>
+<form class="panel" id="finder">
+<div class="fields">
+<label>目的地城市<input id="city" required maxlength="64" value="香港"></label>
+<label><select id="kind" aria-label="关键词类型"><option value="HOTEL">酒店名称</option><option value="POI">地标附近</option></select><input id="keyword" aria-label="酒店名称或地标" maxlength="100" placeholder="可选，留空搜全城"></label>
+<label>入住<input type="date" required id="start"></label><label>退房<input type="date" required id="end"></label>
+<label>1 间房<select id="adults" aria-label="成人数"></select></label>
+</div>
+<div class="action">
+<select id="phoneAdults" aria-label="成人数，1 间房"></select>
+<input id="kids" aria-label="儿童年龄，多人用逗号分开" placeholder="儿童年龄，如 5,8" maxlength="32">
+<select id="meal" aria-label="早餐"><option value="any">早餐不限</option><option value="breakfast">含早餐</option><option value="two">含双早</option></select>
+<label class="check"><input type="checkbox" id="cancel">免费取消</label>
+<button class="primary" id="search"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg>搜索酒店</button>
+</div></form>
+<div class="bar"><button id="myTab" aria-selected="true">我的订阅<span id="count">0</span></button><button id="resultTab" aria-selected="false">搜索结果</button></div>
+<div id="error" role="alert" class="error" hidden></div>
+<section id="watch">
+<div id="empty" class="panel empty">
+<svg width="60" height="54" viewBox="0 0 60 54" fill="none" aria-hidden="true"><circle cx="30" cy="27" r="26" fill="#e6f6f1"/><path d="M15 34V15m30 15v10M15 35h30v-6a4 4 0 0 0-4-4H28v10m-13-6h13M15 40v-6" stroke="#087b76" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="22" cy="24" r="3.5" fill="#087b76"/></svg>
+<h2>还没有订阅酒店</h2><p>搜索目的地或酒店，点击「订阅降价」开始记录价格。</p>
+</div>
+<div id="trend" class="panel" hidden>
+<div class="line"><h2>含税总价走势</h2><select id="dates" aria-label="对比住宿条件"></select></div>
+<div class="legend" id="legend"></div>
+<div id="chart" tabindex="0" aria-label="触摸图表，或用左右键查看历史报价"><svg></svg><div id="tooltip" hidden></div></div>
+<div class="line hint"><span id="note"></span><span>北京时间</span></div>
+</div>
+<div class="cards" id="subscriptions"></div>
+</section>
+<section id="results" hidden>
+<div id="searching" class="panel" hidden><span class="loading">正在查询 Trip.com 含税价格…</span></div>
+<div id="summary" class="hint">填写入住条件后点击「搜索酒店」。</div>
+<div class="cards" id="hits"></div>
+<div id="pager" class="tools" hidden><button id="prev" class="navpage">上一页</button><span id="page"></span><button id="next" class="navpage">下一页</button></div>
+</section>
+<footer>Trip.com · 人民币 · 1 间房全程含税参考价 · 以预订页为准。<br>同一酒店按已选条件比价，房型可能变化。首次订阅不推送，入住日结束后自动停止查价。</footer>
+</div>
+<div id="flash" role="status" hidden></div>
+<dialog id="dialog"><h2>取消酒店订阅？</h2><p id="confirmText"></p><p>将停止查价并删除这条订阅的价格历史，不影响酒店订单。</p><div class="tools"><button id="back" class="soft">保留订阅</button><button id="confirm" class="primary">确认取消</button></div></dialog>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const money=c=>'¥'+(c/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const dateStr=t=>new Date(t*1000+28800000).toISOString().slice(5,16).replace('-','/').replace('T',' ');
+const toDay=t=>new Date(t).toISOString().slice(0,10);
+const offsetDay=(s,n)=>toDay(Date.parse(s)+86400000*n);
+const meals={any:'早餐不限',breakfast:'含早',two:'双早'};
+const when=q=>q.start.slice(5)+' → '+q.end.slice(5)+' · '+(Date.parse(q.end)-Date.parse(q.start))/86400000+' 晚';
+const guests=q=>q.adults+' 成人'+(q.kids.length?' · 儿童 '+q.kids.join('/')+' 岁':'');
+const terms=q=>meals[q.meal]+(q.cancel?' · 免费取消':'');
+const summary=q=>when(q)+' · '+guests(q)+' · '+terms(q);
+const group=q=>JSON.stringify([q.start,q.end,q.adults,q.kids]);
+const same=(s,h,q)=>s.item.hotel===h.hotel&&group(s.q)===group(q)&&s.q.cancel===q.cancel&&s.q.meal===q.meal;
+const storage='hotel-admin-v1';
+let key='',subs=[],results=null,page=1,jobs=0,toastTimer,pending=null,searching=false;
+const create=(tag,cls='',text='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el};
+function toast(msg){
+ clearTimeout(toastTimer);$('flash').textContent=msg;$('flash').hidden=false;
+ toastTimer=setTimeout(()=>$('flash').hidden=true,3200);
+}
+function fail(msg=''){$('error').textContent=msg;$('error').hidden=!msg}
+function lock(msg){
+ key='';try{localStorage.removeItem(storage)}catch{}
+ $('locked').hidden=false;$('workspace').hidden=$('logout').hidden=$('reload').hidden=true;
+ $('lockText').textContent=msg;$('unlock').hidden=false;
+}
+async function call(op,args={}){
+ const r=await fetch('hotel-api',{method:'POST',headers:{'Content-Type':'application/json','X-Hotel-Key':key},
+   body:JSON.stringify({op,...args}),cache:'no-store',signal:AbortSignal.timeout(44000)});
+ if(r.status===403){lock('请用酒店管理链接重新解锁。');throw Error('授权无效')}
+ if(!r.headers.get('content-type')?.includes('application/json'))throw Error('服务暂时不可用，请重试');
+ const data=await r.json();
+ if(!r.ok||data.error)throw Error(data.error||'操作失败，请重试');
+ return data;
+}
+function update(data){
+ subs=data.items;
+ $('count').textContent=subs.filter(s=>s.due).length;
+ $('syncTime').textContent='更新于 '+dateStr(Date.now()/1000).slice(6);
+ $('start').min=data.today;
+ if(!$('start').value){
+   const suggested='__CHECKIN__';
+   $('start').value=suggested>=data.today?suggested:offsetDay(data.today,1);
+   $('end').value=offsetDay($('start').value,1);
+ }
+ setEnd();
+ watchList();renderResults();
+}
+async function refresh(){
+ if(!key||jobs||$('dialog').open)return;
+ jobs++;
+ try{
+   const data=await call('list');
+   if(!key||jobs>1)return;
+   try{localStorage.setItem(storage,key)}catch{}
+   $('locked').hidden=true;$('workspace').hidden=$('logout').hidden=$('reload').hidden=false;
+   $('unlock').hidden=true;update(data);
+ }catch(e){
+   if($('workspace').hidden){$('lockText').textContent='未能解锁，请核对管理链接或稍后重试。';$('unlock').hidden=false}
+   else toast('刷新失败，保留上次数据');
+ }finally{jobs--}
+}
+function setEnd(){
+ if(!$('start').value)return;
+ $('end').min=offsetDay($('start').value,1);
+ if($('end').value<$('end').min)$('end').value=$('end').min;
+}
+$('start').onchange=setEnd;
+for(const id of ['adults','phoneAdults']){
+ for(let i=1;i<=8;i++)$(id).add(new Option(i+' 成人'+(id==='phoneAdults'?' · 1 间':''),i));
+ $(id).value='2';
+ $(id).onchange=()=>{$('adults').value=$('phoneAdults').value=$(id).value};
+}
+$('unlock').onsubmit=e=>{
+ e.preventDefault();
+ const m=$('pass').value.trim().match(/(?:^|#manage=)([a-f0-9]{48})$/);
+ $('pass').value='';
+ if(!m){$('lockText').textContent='请输入完整的酒店管理链接。';return}
+ key=m[1];refresh();
+};
+$('logout').onclick=()=>{lock('此设备已锁定');location.reload()};
+$('reload').onclick=refresh;
+function tab(mine,scroll=true){
+ $('watch').hidden=!mine;$('results').hidden=mine;
+ $('myTab').setAttribute('aria-selected',mine);$('resultTab').setAttribute('aria-selected',!mine);
+ if(mine){fail();draw()}
+ if(scroll&&document.querySelector('.bar').getBoundingClientRect().top>innerHeight*.53)
+   document.querySelector('.bar').scrollIntoView({block:'start',behavior:'smooth'});
+}
+$('myTab').onclick=()=>tab(true);
+$('resultTab').onclick=()=>tab(false);
+$('finder').onsubmit=e=>{
+ e.preventDefault();
+ const ages=$('kids').value.trim();
+ if(ages&&!/^\d{1,2}(?:\s*[,， ]\s*\d{1,2})*$/.test(ages)){toast('儿童年龄用逗号分隔，例如 5,8');return}
+ const kids=ages?ages.split(/\s*[,， ]\s*/).map(Number):[];
+ if(kids.some(x=>x>17)){toast('儿童年龄需在 0 至 17 岁之间');return}
+ search({city:$('city').value.trim(),keyword:$('keyword').value.trim(),kind:$('kind').value,start:$('start').value,
+         end:$('end').value,adults:+$('adults').value,kids,meal:$('meal').value,cancel:$('cancel').checked},1);
+};
+async function search(query,n){
+ if(searching)return;
+ fail();searching=true;$('search').disabled=true;
+ results=null;renderResults();tab(false);
+ if(n>1||document.querySelector('.bar').getBoundingClientRect().top<0)document.querySelector('.bar').scrollIntoView();
+ try{results=await call('search',{query,page:n});page=n}
+ catch(e){fail(e.message)}
+ finally{searching=false;$('search').disabled=false;renderResults()}
+}
+$('prev').onclick=()=>search(results.q,page-1);
+$('next').onclick=()=>search(results.q,page+1);
+function card(h,q,s){
+ const el=create('article','panel card'),title=create('div','line');
+ title.append(create('h2','',h.name));
+ if(h.score)title.append(create('span','score',h.score+' / 5'));
+ el.append(title);
+ const details=create('div','items');
+ if(s){
+   const state={expired:'已结束',missing:'未找到匹配报价',error:'本次查价失败',push_failed:'推送失败',ok:'监控中'};
+   details.append(create('span','pill '+(s.status==='ok'?'':'warm'),state[s.status]));
+   details.append(create('span','hint',summary(q)));
+   el.append(details);
+   let last=s.points.filter(p=>p[1]!=null).at(-1);
+   el.append(create('p','hint','最近报价 '+dateStr(last[0])+(s.due?' · 下次约 '+dateStr(s.due):'')+' · '+s.points.filter(p=>p[1]!=null).length+' 次'));
+ }else{
+   el.append(create('p','hint',[h.city,h.address].filter(Boolean).join(' · ')));
+   if(h.stars)details.append(create('span','pill muted',h.stars+' 星 / 钻'));
+   for(const label of h.terms)details.append(create('span','pill',label));
+   el.append(details);
+ }
+ const link=create('a','','Trip.com 详情 ↗');link.href=h.url;link.target='_blank';link.rel='noreferrer';
+ const tools=create('div','details');tools.append(link);
+ if(s){
+   const show=create('button','quiet','查看走势');show.onclick=()=>{
+     $('dates').value=group(q);hiddenLines.clear();draw();
+     $('trend').scrollIntoView({behavior:'smooth',block:'center'});
+   };tools.append(show);
+ }
+ el.append(tools);
+ const end=create('div','rowend'),cost=create('div');
+ const low=s?Math.min(...s.points.map(p=>p[1]??Infinity)):null;
+ cost.append(create('div','price',money(h.price)),create('div','hint',s?'历史最低 '+money(low):'全程含税 · 税费 '+money(h.tax)));
+ const exists=subs.some(x=>same(x,h,q));
+ const btn=create('button',s?'stop':exists?'soft':'primary',s?(s.due?'取消订阅':'删除记录'):exists?'已订阅 ✓':'订阅降价');
+ if(s){
+   btn.onclick=()=>{
+     pending=s;$('confirmText').textContent=h.name+' · '+summary(q);$('dialog').showModal();
+   };
+ }else{
+   btn.disabled=exists;
+   btn.onclick=async()=>{
+     btn.disabled=true;btn.textContent='添加中…';
+     try{await change('add',{token:h.token});toast('已订阅 · 首次报价已记为基准')}
+     catch(e){btn.disabled=false;btn.textContent='订阅降价';toast(e.message)}
+   };
+ }
+ end.append(cost,btn);el.append(end);
+ return el;
+}
+async function change(op,body){
+ jobs++;
+ try{const data=await call(op,body);update(data)}finally{jobs--}
+}
+$('back').onclick=()=>$('dialog').close();
+$('confirm').onclick=async()=>{
+ $('confirm').disabled=true;
+ try{await change('cancel',{id:pending.id});$('dialog').close();toast('已移除订阅')}
+ catch(e){$('dialog').close();toast(e.message)}
+ finally{$('confirm').disabled=false}
+};
+function renderResults(){
+ $('searching').hidden=!searching;
+ $('hits').replaceChildren();
+ $('summary').hidden=searching;
+ $('pager').hidden=!results||(!results.more&&page===1);
+ if(!results){$('summary').textContent='填写入住条件后点击「搜索酒店」。';return}
+ const {q,hits,t}=results;
+ $('summary').textContent=q.city+(q.keyword?' · '+q.keyword:'')+' · '+summary(q)+' · '+dateStr(t)+' 查询 · 本页 '+hits.length+' 条可核验报价';
+ if(!hits.length)$('hits').append(create('p','panel','本页没有符合条件的含税报价，可调整筛选或更换关键词。'));
+ for(const h of hits)$('hits').append(card(h,q));
+ $('prev').disabled=page<=1;$('next').disabled=!results.more;$('page').textContent='第 '+page+' 页';
+}
+function watchList(){
+ $('empty').hidden=!!subs.length;$('trend').hidden=!subs.length;
+ $('subscriptions').replaceChildren(...subs.map(s=>card(s.item,s.q,s)));
+ const prev=$('dates').value,groups=new Map(subs.map(s=>[group(s.q),s.q]));
+ $('dates').replaceChildren(...[...groups].map(([k,q])=>new Option(q.start.slice(5)+' → '+q.end.slice(5)+' · '+guests(q),k)));
+ if(groups.has(prev))$('dates').value=prev;
+ draw();
+}
+const hiddenLines=new Set();
+const palette=['#00877d','#d16b36','#5559b9','#1981c3','#b84073','#8a7421'];
+let coords=[],pointer=-1;
+function draw(){
+ const chart=$('chart'),svg=chart.querySelector('svg'),W=chart.clientWidth,H=chart.clientHeight;
+ if(!W||!H||!subs.length)return;
+ $('tooltip').hidden=true;coords=[];pointer=-1;
+ const lines=subs.filter(s=>group(s.q)===$('dates').value);
+ if(lines.every(s=>hiddenLines.has(s.id)))hiddenLines.clear();
+ $('legend').replaceChildren();
+ const active=[];
+ for(const [i,s] of lines.entries()){
+   const color=palette[i]||'hsl('+i*137%360+' 64% 38%)';
+   const btn=create('button'),dot=create('i','dot');dot.style.setProperty('--c',color);
+   const label=s.item.name+(lines.some(x=>x!==s&&x.item.hotel===s.item.hotel)?' · '+terms(s.q):'');
+   btn.append(dot,create('span','',label+'  '+money(s.item.price)));
+   btn.setAttribute('aria-pressed',!hiddenLines.has(s.id));
+   btn.onclick=()=>{if(hiddenLines.has(s.id))hiddenLines.delete(s.id);else hiddenLines.add(s.id);draw()};
+   $('legend').append(btn);
+   if(!hiddenLines.has(s.id))active.push({s,color,label});
+ }
+ const pts=active.flatMap(({s})=>s.points),prices=pts.filter(x=>x[1]!=null).map(x=>x[1]);
+ const min=Math.min(...prices),max=Math.max(...prices),pad=Math.max(1000,(max-min)*.17,max*.015);
+ const lo=Math.max(0,min-pad),hi=max+pad;
+ const start=Math.min(...pts.map(p=>p[0])),stop=Math.max(...pts.map(p=>p[0]));
+ const left=62,right=W-14,top=15,bottom=H-30;
+ const x=t=>stop===start?(left+right)/2:left+(t-start)/(stop-start)*(right-left);
+ const y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+ let html='<g fill="#658194" font-size="11">';
+ for(let i=0;i<=4;i++){
+   const v=lo+(hi-lo)*i/4;
+   html+='<path d="M'+left+' '+y(v)+'H'+right+'" stroke="#dae7ec" stroke-dasharray="4 4"/><text x="'+(left-7)+'" y="'+(y(v)+4)+'" text-anchor="end">¥'+Math.round(v/100).toLocaleString('en-US')+'</text>';
+ }
+ const ticks=start===stop?1:W<470?2:4;
+ for(let i=0;i<ticks;i++){
+   const t=start+i*(stop-start)/Math.max(1,ticks-1);
+   html+='<text x="'+x(t)+'" y="'+(H-6)+'" text-anchor="'+(ticks===1?'middle':i===0?'start':i===ticks-1?'end':'middle')+'">'+dateStr(t)+'</text>';
+ }
+ html+='</g>';
+ for(const {s,color,label} of active){
+   let prev;
+   for(const [t,v] of s.points){
+     if(v==null){prev=null;continue}
+     const p={x:x(t),y:y(v),t,v,color,label};
+     if(prev&&t-prev.t<8*3600)html+='<path d="M'+prev.x+' '+prev.y+' L'+p.x+' '+p.y+'" stroke="'+color+'" stroke-width="2.5"/>';
+     coords.push(p);prev=p;
+   }
+ }
+ coords.sort((a,b)=>a.t-b.t);
+ for(const p of coords)html+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+(coords.length<60?4:2)+'" stroke="white" stroke-width="1.2" fill="'+p.color+'"/>';
+ svg.innerHTML=html;
+ $('note').textContent=active.every(({s})=>s.points.filter(x=>x[1]!=null).length===1)?'首次记录，下次有效报价后连线':'点图例切换酒店，触摸查看价格';
+}
+function showTip(i){
+ if(!coords.length)return;
+ pointer=Math.max(0,Math.min(i,coords.length-1));
+ const p=coords[pointer],tip=$('tooltip'),w=$('chart').clientWidth;
+ tip.textContent=p.label+'\n'+dateStr(p.t)+'　'+money(p.v);tip.hidden=false;
+ tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,p.x-tip.offsetWidth/2))+'px';
+ tip.style.top=(p.y>95?p.y-tip.offsetHeight-12:p.y+12)+'px';
+}
+for(const type of ['pointerdown','pointermove'])$('chart').addEventListener(type,e=>{
+ const r=$('chart').getBoundingClientRect(),dist=p=>Math.hypot(e.clientX-r.left-p.x,e.clientY-r.top-p.y);
+ showTip(coords.reduce((n,p,i)=>dist(p)<dist(coords[n])?i:n,0));
+});
+$('chart').onpointerleave=e=>{if(e.pointerType!=='touch')$('tooltip').hidden=true};
+$('chart').onkeydown=e=>{
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();showTip(pointer===-1?coords.length-1:pointer+(e.key==='ArrowRight'?1:-1))}
+ if(e.key==='Escape')$('tooltip').hidden=true;
+};
+$('dates').onchange=()=>{hiddenLines.clear();draw()};
+new ResizeObserver(draw).observe($('chart'));
+window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#manage='))location.reload()});
+const incoming=location.hash.match(/^#manage=([a-f0-9]{48})$/);
+if(location.hash)history.replaceState(null,'',location.pathname);
+try{key=incoming?.[1]||localStorage.getItem(storage)||''}catch{key=incoming?.[1]||''}
+if(key)refresh();else lock('首次使用请在本机打开酒店管理链接，或在下方粘贴链接。');
+setInterval(()=>{if(!document.hidden&&key&&!$('workspace').hidden)refresh()},60000);
+</script></body></html>

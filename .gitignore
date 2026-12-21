@@ -56,3 +56,6 @@ deploy-local/
 # Keep unrelated local experiments out of the project
 /*_quotes.py
 /*_quote.cjs
+
+!dashboard/hotels.html
+.hotel-key*

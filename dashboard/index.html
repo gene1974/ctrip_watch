@@ -122,11 +122,17 @@ footer{margin:12px 3px;line-height:1.8;display:block}footer button{padding:3px 0
 @media(max-width:840px){#flights{max-height:none}.when{min-width:0}.metric strong{font-size:32px}}
 @media(max-width:620px){header{padding:0}#routes button{font-size:13px;padding:7px 0}.heading>.row{gap:6px}.choice{max-width:92px;padding:5px 4px}#filter{font-size:12px}.range button{padding:5px;min-width:37px}#compare{margin-top:17px}.metric strong{font-size:clamp(22px,6.7vw,30px)}.metric small{font-size:11px}.metric span{font-size:12px;gap:5px}.metric:not(.gap) span:before{width:16px}#stats div{padding-left:10px}#stats span{font-size:11px}#graph{margin-top:13px;min-height:182px}.rank .when{min-width:102px}}
 @media(max-width:370px){.heading{flex-wrap:wrap;gap:7px}.heading h2{display:none}.choice{max-width:105px}.metric span,.metric small{font-size:10px}.metric strong{font-size:21px}.rank .when{min-width:89px}.rank small{font-size:10px}.rank .money{min-width:49px;font-size:14px}#stats span{font-size:10px}#stats b{font-size:16px}}
+#hotelLink{display:flex;align-items:center;justify-content:center;color:var(--teal);font-weight:600;gap:5px;padding:6px 11px;border-radius:8px;background:white;white-space:nowrap}
+#hotelLink:hover{background:#e2fbf7}
+@media(max-width:1080px){#routes button{padding:7px 9px}#hotelLink{padding:6px}}
+@media(max-width:990px){header{flex-wrap:wrap;gap:10px;padding:12px 0}#routes{order:3;width:100%}#routes button{flex:1}}
+@media(max-width:620px){header{padding:0}#routes button{font-size:12px;padding:7px 0;white-space:nowrap}#hotelLink{font-size:12px;padding:6px 8px}#hotelLink svg{display:none}}
+@media(max-width:370px){#routes button{font-size:11px;letter-spacing:-.45px}#hotelLink{font-size:11px;padding:5px}}
 </style>
 <body><main>
 <header>
 <div class="brand"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l6 5 5-3 7 6M15 15h6V9M3 19h18"/></svg>票价看板</div>
-<nav id="routes" aria-label="选择行程"><button data-route="bjs-hkg">北京 → 香港</button><button data-route="hkg-bjs">香港 → 北京</button></nav>
+<nav id="routes" aria-label="选择行程"><button data-route="bjs-hkg">北京 → 香港</button><button data-route="hkg-bjs">香港 → 北京</button><a id="hotelLink" href="hotels" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5v15m18-7v7M3 17h18v-4a3 3 0 0 0-3-3h-7v7M3 14h8"/><circle cx="7" cy="10" r="2"/></svg>酒店订阅</a></nav>
 <div class="tools"><span id="status">正在读取报价</span>
 <button id="refresh" aria-label="刷新看板" title="读取服务器最新记录"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 1 0-2.7 7.4M21 4v7h-7"/></svg></button>
 <a class="book" target="_blank" rel="noreferrer">携程查价<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 13 13 3M4 3h9v9"/></svg></a></div></header>
@@ -230,6 +236,7 @@ footer{margin:12px 3px;line-height:1.8;display:block}footer button{padding:3px 0
 <script>
 'use strict';
 const snapshot=null;
+document.getElementById('hotelLink').hidden=!!snapshot;
 const $=id=>document.getElementById(id), fmt=n=>'¥'+n.toLocaleString('en-US');
 const dateParts=t=>new Date(t+28800000).toISOString().slice(5,19).replace('-','/').replace('T',' ');
 const time=t=>dateParts(t).slice(6);

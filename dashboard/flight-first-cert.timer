@@ -1,0 +1,7 @@
+[Unit]
+Description=Try HTTPS provisioning until successful during the flight watch
+[Timer]
+OnCalendar=*-*-* *:12:00 Asia/Shanghai
+AccuracySec=15s
+[Install]
+WantedBy=timers.target

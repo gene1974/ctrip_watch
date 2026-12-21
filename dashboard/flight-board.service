@@ -1,0 +1,13 @@
+[Unit]
+Description=Private read-only flight price dashboard
+[Service]
+WorkingDirectory=%h/flight/ctrip_watch
+ExecStart=/usr/bin/node dashboard/server.mjs
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+InaccessiblePaths=-%h/flight/ctrip_watch/topic -%h/flight/ctrip_watch/profile
+[Install]
+WantedBy=default.target

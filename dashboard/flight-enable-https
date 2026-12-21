@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+cd /etc/nginx
+test -s __PROJECT_DIR__/cert-data/live/__PUBLIC_IP__/fullchain.pem
+ln -s /etc/nginx/sites-available/flight-https sites-enabled/flight-https
+if ! /usr/sbin/nginx -t || ! systemctl reload nginx; then
+    unlink sites-enabled/flight-https
+    exit 1
+fi
+systemctl enable --now flight-renew.timer
+systemctl disable --now flight-first-cert.timer

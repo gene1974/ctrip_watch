@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f3f7fa">
+<title>北京 ⇄ 香港 · 票价看板</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142e47;--sub:#60758a;--teal:#007b76;--rule:#e4ebef;--pale:#e7f6f3}
+body{margin:0;color:var(--ink);background:#f3f7fa;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+button,a,select{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button,select{background:none;border:0;padding:0}a{text-decoration:none}
+button:focus-visible,a:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid #45aaba;outline-offset:2px}
+[hidden]{display:none!important}
+.row,header,.brand,.tools,.line,.range,footer,.meta,.choice,.rank,.book,.guide{display:flex;align-items:center}
+header,.line,footer{justify-content:space-between}
+main{width:min(1160px,94%);margin:auto;padding-bottom:24px}
+header{min-height:76px;gap:12px}
+.brand{gap:10px;font-size:19px;font-weight:700}
+.logo{width:34px;height:34px;border-radius:11px;color:white;background:#087f7c;padding:6px}
+.tools{gap:14px;color:var(--sub);font-size:13px}
+#status:before{content:"";display:inline-block;border-radius:100%;background:#1caa88;width:7px;height:7px;margin-right:8px;vertical-align:2px}
+#status.warn:before{background:#e99b24}
+#refresh{border-radius:50%;padding:7px;display:flex}
+#refresh:hover,.range button:hover,.choice:hover,.rank:hover{background:#edf5f6;color:var(--teal)}
+#refresh:disabled{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.book{gap:9px;font-weight:600;background:#153b51;color:white;padding:10px 17px;border-radius:10px}
+.book:hover{background:#006f70}
+.hero{position:relative;overflow:hidden;border-radius:22px;background:linear-gradient(112deg,#e1f4f0,#dff4fa 65%,#cbecf6);padding:30px 36px 31px;margin-bottom:20px;isolation:isolate}
+.art{position:absolute;right:0;bottom:0;height:100%;z-index:-1}
+.route{display:flex;gap:24px;align-items:center;margin:9px 0 14px;font-size:38px;font-weight:730;line-height:1.25;letter-spacing:1px}
+.route small{font-size:16px;letter-spacing:1px;font-weight:600;color:#447182;margin-left:9px}
+.route svg{width:86px;color:#157c82}
+.meta{gap:13px;font-size:14px;color:#3c5f6e}
+.meta i{width:1px;height:12px;background:#92b8c1}
+.date{font-weight:600;color:#326571;gap:8px;letter-spacing:.3px}
+.grid{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(365px,1fr);gap:20px}
+.panel{background:white;border-radius:20px;border:1px solid #e3eaee;box-shadow:0 4px 14px #19436204;min-width:0}
+.trend{padding:24px 26px 18px;display:flex;flex-direction:column}
+h2{font-size:18px;margin:0;letter-spacing:.2px}
+.range{background:#f2f5f8;border-radius:10px;padding:3px}
+.range button{min-width:55px;padding:5px 10px;font-size:13px;border-radius:8px;color:var(--sub)}
+.range button[aria-pressed=true]{background:white;color:var(--teal);font-weight:600;box-shadow:0 1px 4px #132c461c}
+#label{font-size:13px;color:var(--sub);margin:20px 0 0}
+#price{font-size:44px;font-weight:700;line-height:1.25;letter-spacing:-1px}
+#price small{font-size:26px;margin-right:3px}
+.change{font-size:12px;color:#566d80;background:#f2f6f9;padding:3px 8px;border-radius:6px;margin-left:12px}
+.down{color:var(--teal);background:#daf6ed}.up{color:#ad4f24;background:#fff0e5}
+#detail{font-size:13px;color:var(--sub);margin-top:3px}
+.choice{gap:6px;font-size:13px;color:var(--teal);background:#f0f9f8;padding:8px 11px;border-radius:9px;max-width:45%}
+#filter{width:auto;min-width:0;max-width:100%;font-weight:600}
+#graph{position:relative;flex:1;min-height:242px;margin-top:20px;touch-action:pan-y}
+#graph svg{position:absolute;width:100%;height:100%;overflow:visible;inset:0;cursor:crosshair}
+#tip{pointer-events:none;position:absolute;background:#112f44;color:white;border-radius:10px;box-shadow:0 6px 20px #152d4826;padding:10px 13px;white-space:nowrap;font-size:12px;z-index:4}
+#tip strong{font-size:16px;margin-right:8px}
+#tip time{color:#c1d9e2;display:block;margin-bottom:2px}
+#stats{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1px solid var(--rule);margin-top:12px;padding:17px 0 4px}
+#stats div{padding-left:22px;border-left:1px solid var(--rule)}
+#stats div:first-child{padding:0;border:0}
+#stats span,#stats b{display:block}#stats span{font-size:12px;color:var(--sub)}#stats b{font-size:20px;margin-top:4px}
+#stats div:first-child b{color:var(--teal)}
+.list{padding:22px 20px 12px}
+.list h2 span{font-size:12px;vertical-align:2px;color:var(--sub);font-weight:500;margin-left:7px}
+#sort{color:var(--sub);font-size:13px;padding:6px 1px}
+#flights{margin-top:12px}
+.rank{width:100%;text-align:left;padding:11px 8px;gap:10px;border-top:1px solid #ecf0f4;line-height:1.4}
+.rank:first-child{border-top-color:transparent}
+.rank[aria-pressed=true]{background:#e9f8f4;border-radius:12px;border-color:transparent;outline:1px solid #a4dcd0}
+.mark{width:35px;height:35px;border-radius:12px;display:grid;place-items:center;font:bold 13px Arial;flex-shrink:0}
+.who{flex:1;min-width:79px}
+.rank b{font-size:14px;font-weight:600;display:block}
+.rank small{font-size:12px;display:block;color:var(--sub);margin-top:2px}
+.rank .money{min-width:68px;text-align:right;font-size:17px;margin-left:5px;font-weight:700}
+.money.low{color:var(--teal)}
+.money.low small{color:var(--teal);font-size:11px;font-weight:500}
+#problem{color:#965215;background:#fff4db;padding:10px 15px;margin-bottom:16px;border-radius:10px}
+footer{margin:18px 3px 0;color:var(--sub);font-size:12px;gap:10px;flex-wrap:wrap}
+footer button{color:var(--teal);gap:6px;font-size:13px;font-weight:500;padding:5px}
+#blank{padding:50px 15px;text-align:center}
+@media(max-width:1020px){.art{right:-8%;height:86%}.route{font-size:34px}.grid{gap:14px}.trend{padding:20px}.list{padding:20px 13px 10px}#price{font-size:36px}.choice{max-width:42%}.change{margin-left:6px}}
+@media(max-width:840px){main{max-width:690px;width:calc(100% - 28px)}.grid{grid-template-columns:100%}.hero{padding:23px 20px}.art{height:74%;right:-14%}.brand{font-size:17px}.tools{gap:6px}header{min-height:66px}.rank{padding:12px;gap:14px}.when{flex:1}.list{padding:18px}.route{font-size:30px;gap:13px}.route svg{width:62px}.meta{font-size:13px}.book{padding:8px 12px}#graph{min-height:220px}}
+@media(max-width:620px){
+header{flex-wrap:wrap;margin:15px 0 12px;gap:10px}.tools{font-size:12px}.tools #status{position:absolute;top:0;left:0;transform:translateY(-108%)}.tools{position:static}.logo{width:30px;height:30px}.brand{gap:7px}
+.hero{padding:19px 19px clamp(78px,25vw,140px);margin-bottom:13px;border-radius:17px}.art{height:auto;width:101%;right:-4%;bottom:-4%}
+.route{margin:8px 0 9px;font-size:28px;gap:13px}.route small{font-size:13px;margin-left:5px}.route svg{width:55px}.meta{gap:9px;font-size:12px}.date{font-size:13px}
+.grid{gap:13px}.trend,.list{border-radius:17px;padding:16px}.list{padding:16px 12px 7px}.list>.line{padding:0 4px}
+h2{font-size:16px}.range button{font-size:12px;padding:5px 9px;min-width:45px}.rank{gap:9px;padding:11px 4px}
+.rank b{font-size:13px}.rank .money{font-size:16px;min-width:54px;margin-left:0}.mark{width:31px;height:31px;border-radius:9px;font-size:12px}
+.choice{font-size:12px;padding:7px;max-width:39%}
+#price{font-size:34px}#price small{font-size:20px}#detail,#label{font-size:12px}#stats div{padding-left:13px}#stats b{font-size:18px}
+.change{font-size:11px;padding:3px 5px}#graph{min-height:197px;margin-top:18px}#stats{padding:14px 0 0;margin-top:6px}
+footer{margin:12px 3px;line-height:1.8;display:block}footer button{padding:3px 0}.tools #status{display:none}#smallStatus{display:flex;align-items:center;gap:6px;margin:0 3px 12px;font-size:12px;color:var(--sub)}
+#smallStatus:before{content:"";width:6px;height:6px;border-radius:50%;background:#12a284}#smallStatus.warn:before{background:#e99b24}
+}
+@media(min-width:621px){#smallStatus{display:none}}
+@media(max-width:380px){.route{font-size:25px;gap:10px}.route svg{width:38px}#price{font-size:28px}.who{min-width:64px}.rank{gap:6px}.rank b{font-size:12px}.rank .money{font-size:15px}.choice{max-width:36%}.mark{width:27px;height:27px}.hero{padding-left:13px;padding-right:11px}.meta{font-size:11px;gap:5px;letter-spacing:-.2px}.trend{padding:13px}}
+#routes{display:flex;padding:4px;border:1px solid #dfe8ee;background:#e9eff3;border-radius:13px;gap:3px}
+#routes button{border-radius:9px;color:#50697d;padding:7px 18px;font-weight:600}
+#routes button[aria-pressed=true]{color:white;background:#087b78;box-shadow:0 2px 5px #00444122}
+#routes button:hover:not([aria-pressed=true]){background:#f8fbfc}
+.heading>.row{gap:12px;min-width:0}.heading h2{white-space:nowrap}.choice{max-width:130px;padding:6px 8px}
+#compare{display:grid;grid-template-columns:1.18fr 1.12fr .86fr;margin-top:23px;gap:5px}
+.metric{display:flex;flex-direction:column;align-items:flex-start;line-height:1.4}
+.metric span,.metric small,#singlePoint{font-size:13px;color:var(--sub)}
+.metric span{display:flex;align-items:center;gap:7px;font-weight:500}
+.metric:not(.gap) span:before{content:"";border-top:3px solid #00887e;width:21px}
+.cx span:before{border-top:3px dashed #cc652f!important}
+.metric strong{font-size:35px;color:var(--teal);letter-spacing:-.7px}
+.cx strong,#stats.compare #max{color:#b45221}
+.gap strong{color:var(--ink)}
+.metric small{font-size:12px}
+#singlePoint{text-align:center;color:#687c90;font-size:12px}
+#flights{max-height:500px;overflow:auto;scrollbar-width:thin;scrollbar-color:#cfdfe6 transparent;padding:0 1px}
+#tip b{font-weight:500}#tip .spread{margin-top:4px;color:#c3e7ea;border-top:1px solid #335064;padding-top:4px}
+#tip strong{margin-left:8px}
+.rank sup{color:#ab512a}.when{min-width:109px}
+.reverse .hero{background:linear-gradient(112deg,#e7f3f2,#f9eddd 73%,#ffdeb7)}
+.reverse .harbor,body:not(.reverse) .temple{display:none}
+@media(max-width:1060px){#routes button{padding:7px 10px}#status{font-size:12px}.tools{gap:6px}.heading>.row{gap:7px}.metric strong{font-size:29px}.choice{max-width:106px}.range button{padding:5px 7px;min-width:42px}}
+@media(max-width:940px){header{flex-wrap:wrap;gap:10px;padding:14px 0}#routes{order:3;width:100%}#routes button{flex:1}.metric strong{font-size:26px}}
+@media(max-width:840px){#flights{max-height:none}.when{min-width:0}.metric strong{font-size:32px}}
+@media(max-width:620px){header{padding:0}#routes button{font-size:13px;padding:7px 0}.heading>.row{gap:6px}.choice{max-width:92px;padding:5px 4px}#filter{font-size:12px}.range button{padding:5px;min-width:37px}#compare{margin-top:17px}.metric strong{font-size:clamp(22px,6.7vw,30px)}.metric small{font-size:11px}.metric span{font-size:12px;gap:5px}.metric:not(.gap) span:before{width:16px}#stats div{padding-left:10px}#stats span{font-size:11px}#graph{margin-top:13px;min-height:182px}.rank .when{min-width:102px}}
+@media(max-width:370px){.heading{flex-wrap:wrap;gap:7px}.heading h2{display:none}.choice{max-width:105px}.metric span,.metric small{font-size:10px}.metric strong{font-size:21px}.rank .when{min-width:89px}.rank small{font-size:10px}.rank .money{min-width:49px;font-size:14px}#stats span{font-size:10px}#stats b{font-size:16px}}
+</style>
+<body><main>
+<header>
+<div class="brand"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l6 5 5-3 7 6M15 15h6V9M3 19h18"/></svg>票价看板</div>
+<nav id="routes" aria-label="选择行程"><button data-route="bjs-hkg">北京 → 香港</button><button data-route="hkg-bjs">香港 → 北京</button></nav>
+<div class="tools"><span id="status">正在读取报价</span>
+<button id="refresh" aria-label="刷新看板" title="读取服务器最新记录"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 1 0-2.7 7.4M21 4v7h-7"/></svg></button>
+<a class="book" target="_blank" rel="noreferrer">携程查价<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 13 13 3M4 3h9v9"/></svg></a></div></header>
+<div id="smallStatus"></div>
+<section class="hero">
+<div class="row date"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2" y="4" width="16" height="14" rx="3"/><path d="M2 9h16M6 2v4m8-4v4"/></svg><span id="date"></span></div>
+<h1 class="route"><span>北京<small>BJS</small></span><svg viewBox="0 0 92 24" fill="currentColor" aria-hidden="true"><path d="M1 12h26m38 0h26" stroke="currentColor" stroke-dasharray="3 4"/><path d="M59 12c0-2-4-2.5-6-2.5h-5L40 1h-3l4 9-6 .5-3-3h-2l2 4.5-2 4.5h2l3-3 6 .5-4 9h3l8-8.5h5c2 0 6-.5 6-2.5z"/></svg><span>香港<small>HKG</small></span></h1>
+<div class="meta"><span id="window"></span><i></i>单程直飞<i></i>1 成人 · 经济舱</div>
+
+<svg class="art harbor" viewBox="0 0 660 196" aria-hidden="true">
+<defs>
+<linearGradient id="haze"><stop stop-color="#e1f5f4" stop-opacity="0"/><stop offset=".33" stop-color="#abdde2"/><stop offset="1" stop-color="#70c0ce"/></linearGradient>
+<linearGradient id="water" x2="0" y2="1"><stop stop-color="#70c7cf"/><stop offset="1" stop-color="#bfe6e8"/></linearGradient>
+<pattern id="glass" width="6" height="5" patternUnits="userSpaceOnUse"><path fill="#e7fbff" fill-opacity=".57" d="M1 1h3v2H1z"/></pattern>
+<linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".32" stop-color="white"/></linearGradient><mask id="f"><rect width="660" height="200" fill="url(#fade)"/></mask>
+</defs>
+<circle cx="482" cy="89" r="49" fill="#ffdf9b"/>
+<g fill="#fff" opacity=".65"><path d="M376 75q1-7 16-7 16-19 33 0 12-6 19 4l31 3zM131 104q22-4 28-5 13-14 24-1 20-3 23 6zM569 34q19-4 24-4 10-15 27-1 17-3 28 5z"/></g>
+<g mask="url(#f)">
+<path fill="url(#haze)" d="M0 171 85 124 123 125 153 115 166 117 218 92 249 105 286 100 318 110 381 93 402 100 446 107 463 119 492 111 526 86 551 93 597 60 619 66 660 48V196H0Z"/>
+<path fill="#8ccfda" d="m0 168 132-36 35 6 82-28 36 9 15-4 40 17 87-13 70 13 34-21 44-5 38-21 47 7v75H0z"/>
+<g fill="#6baebf"><path id="apart" d="M130 162v-24h9v-10h12v13h6v-19h12v13h9v-23h10v20h6v-11h11v5h6v-7h13v17h6v-29h8v9h8v-5h13v17h7v-21h10v-7h5v18h15v-11h9v-9h11v37h8v-16h16v43Z"/><use href="#apart" x="187" y="-1"/><use href="#apart" x="346" y="-5"/></g>
+<g fill="#37889f">
+<path d="M282 161v-55h5v-6h10v6h6v55m12 0V86h21v75m65 0V97h22v64m9 0v-39h18v39m22 0v-58h18v58m68 0v-29h24v29m9 0V92h11v-7h7v76m11 0V74h23v88"/>
+<path d="M357 161V83L369 65V54L381 42V54L394 75V161Z" fill="#206780"/>
+<path d="M369 59V25m12 28V23M358 83l35 36m0-44-35 43 36 39m-36 0 36-38-25-55m12-20v117" fill="none" stroke="#b0e5ed" stroke-width="1.7"/>
+<path d="M507 161V68l4-4v-8l5-6V39l5-5V28h13v6l5 5v11l5 6v8l4 4v93" fill="#267a91"/>
+<path d="M513 161V61m5 100V46m5 115V36m5 125V35m6 126V39m5 122V51m5 110V69" stroke="#a6d8dd" stroke-width="2"/>
+<path fill="url(#glass)" d="M282 161v-55h21v55m12 0V86h21v75m65 0V97h22v64m49 0v-58h18v58m130 0V74h23v88"/>
+<path d="M121 163v-8l74-4v-12h23v6h41v-6h17v13h19v-15h22v11h25v-19h17v29h36v-10h28v-9h34v14h27v-21h18v20h25v-17h35v-19h14v22h37v8h33v-21h14v43z" fill="#1c7388"/>
+<path d="M421 161q27-30 77-8l-37-3-14 11z" fill="#d6eef0"/>
+</g>
+<path fill="url(#water)" d="M0 162h660v34H0z"/>
+<path d="M170 171h132m-85 10h124m45 4h71m-44-12h55m-139-7h37m104 2h151m-81 11h17m25 8h65M303 190h25" fill="none" stroke="#e4f6f3" stroke-width="2.4"/>
+<g transform="translate(240,147)"><path d="M-37 21q44 7 80-2l-13 12h-58z" fill="#174257"/><path d="M-9 23v-60m25 59v-71" stroke="#234861" stroke-width="2"/>
+<path d="M-7-35q-18 8-24 45l25 4zm24-12Q3-37-3 14l23-2zm4 17 3 42 15-3z" fill="#ef7854"/>
+<path d="m-29 2 22 3m-19-15 19 3m-15-14 14 3M0 3l19-3M3-9l15-3M7-20l10-4m-6-6 6-3" stroke="#ffd39e" fill="none" stroke-width="1.5"/></g>
+</g>
+<path d="M50 110Q133 18 276 40" fill="none" stroke="#4aa2ae" stroke-dasharray="4 7" stroke-linecap="round" stroke-width="1.5"/>
+<path d="M312 44l-11-2-11-15-5-1 6 15-13-1-5-6-4-1 3 9-5 7 4 1 7-5 13 3-10 12 5 1 14-12 10 1q15-1 2-6" fill="#1a7487"/>
+</svg>
+<svg class="art temple" viewBox="0 0 660 196" aria-hidden="true">
+<defs>
+<linearGradient id="mist"><stop stop-color="#f9eddd" stop-opacity="0"/><stop offset=".37" stop-color="white"/></linearGradient>
+<mask id="fog"><rect width="660" height="196" fill="url(#mist)"/></mask>
+<pattern id="columns" width="15" height="12" patternUnits="userSpaceOnUse"><rect width="15" height="12" fill="#8b3830"/><rect width="5" height="12" fill="#dc6741"/><path stroke="#f6bc6d" d="M6 0v12"/></pattern>
+<g id="roof"><path fill="#235c73" d="M-90 0Q-33-4 0-42Q33-4 90 0L72 8H-72Z"/>
+<path stroke="#52899c" stroke-width="2" fill="none" d="M-62 1Q-29-4 0-41Q29-4 62 1M-32 3Q-17-4 0-41Q17-4 32 3M0-41V2"/>
+<path fill="#13455b" stroke="#f9b763" stroke-width="2" d="M-92 0Q0 9 92 0L74 9H-74Z"/></g>
+<g id="tree"><path d="M0 0v-41" stroke="#30576a" stroke-width="5"/><path fill="currentColor" d="M-26-9q-4-16 10-18-6-13 9-14Q3-73 14-39q13 2 5 14 15 0 8 16z"/></g>
+</defs>
+<circle fill="#ffb570" cx="340" cy="94" r="52"/>
+<path fill="#fff" opacity=".75" d="M250 69q35-4 47-12 12-15 33-1 31-6 37 7l29 6zM530 42q15-4 35-7 22-24 38-2 21-4 29 10z"/>
+<g mask="url(#fog)">
+<path fill="#c6d9ce" d="M0 163l120-58 30 6 71-38 55 39 35-16 70 23 126-10 60-30 21 3 72-32v146H0Z"/>
+<path fill="#84b4b7" d="M0 157l123-23 82-28 54 18 31-6 81 16 120-21 46 5 75-28 48-4v110H0Z"/>
+<path fill="#548f99" d="M0 185Q200 115 306 142T660 118V196H0Z"/>
+<g color="#397583"><use href="#tree" x="303" y="172"/><use href="#tree" x="583" y="164"/><use href="#tree" x="628" y="145"/></g>
+<g transform="translate(454 0)">
+<path fill="url(#columns)" d="M-40 60h80v30h-80zM-57 87H57v26H-57zM-71 110H71v45H-71z"/>
+<use href="#roof" transform="translate(0 60) scale(.62 .68)"/>
+<use href="#roof" transform="translate(0 86) scale(.82 .35)"/>
+<use href="#roof" transform="translate(0 111) scale(1 .31)"/>
+<path fill="#eba539" d="M-6 33h12L0 13z"/><circle cy="25" r="4" fill="#ffbe50"/>
+<path stroke="#efac54" d="M-70 119H70m-140 28H70"/>
+<rect x="-10" y="115" width="20" height="7" fill="#18475e" stroke="#f7c679"/>
+<path fill="#bbe1dc" d="M-93 151H93v13h15v14h16v18h-248v-18h16v-14h15z"/>
+<path d="M-93 151H93m-199 14h212m-230 14h248" stroke="#fff7df" stroke-width="6"/>
+<path d="M-13 151H13L30 196H-30Z" fill="#fdf1da"/><path stroke="#95babc" stroke-width="2" d="M-15 158h30m-33 8h36m-39 8h42m-45 8h48m-51 8h54"/>
+</g>
+<g color="#20596a"><use href="#tree" x="260" y="203"/><use href="#tree" x="325" y="194"/><use href="#tree" x="585" y="204"/><use href="#tree" x="624" y="183"/><use href="#tree" x="660" y="177"/></g>
+<path fill="#20596a" d="M0 196q245-44 350-7l29 7h138l143-33v33Z"/>
+</g>
+<path d="M25 114Q95 32 211 39" fill="none" stroke="#4a94a6" stroke-dasharray="4 7" stroke-width="1.5"/>
+<path d="M247 44l-11-2-11-15-5-1 6 15-13-1-5-6-4-1 3 9-5 7 4 1 7-5 13 3-10 12 5 1 14-12 10 1q15-1 2-6" fill="#1a7487"/>
+</svg></section>
+<div id="problem" role="status" hidden></div>
+<div id="blank" class="panel">读取历史记录…</div>
+<div class="grid" id="content" hidden>
+<section class="panel trend">
+<div class="line heading"><div class="row"><h2>票价走势</h2><div class="choice"><select aria-label="走势范围" id="filter"></select></div></div><div class="range" id="range" aria-label="时间范围"><button data-days="1">24 小时</button><button data-days="7">7 天</button><button data-days="0" aria-pressed="true">全部</button></div></div>
+<div id="compare">
+<div class="metric"><span>全航线最低</span><strong id="allPrice"></strong><small id="allFlight"></small></div>
+<div class="metric cx"><span>国泰最低</span><strong id="cxPrice"></strong><small id="cxFlight"></small></div>
+<div class="metric gap"><span>当前价差</span><strong id="gap"></strong><small id="gapNote"></small></div>
+</div>
+<div id="solo" hidden><div id="label"></div>
+<div class="row"><strong id="price"></strong><span class="change" id="delta"></span></div>
+<div id="detail"></div></div>
+<div id="graph" tabindex="0" aria-label="票价历史，可触摸或用左右方向键查看每次报价"><svg id="plot" role="img"></svg><div id="tip" hidden></div></div>
+<div id="singlePoint" hidden>仅有一次采集，下一次有效报价后连线</div>
+<div id="stats"><div><span id="minTitle"></span><b id="min"></b></div><div><span id="maxTitle"></span><b id="max"></b></div><div><span>有效报价次数</span><b id="count"></b></div></div>
+</section>
+<section class="panel list">
+<div class="line"><h2>最新航班<span id="num"></span></h2><select id="sort" aria-label="航班排序"><option value="price">价格从低到高</option><option value="depart">起飞从早到晚</option><option value="arrive">到达从早到晚</option></select></div>
+<div id="flights"></div>
+</section>
+</div>
+<footer><div>携程手机版 · 人民币含税价 · 北京时间 · <span style="white-space:nowrap" id="cadence"></span><br>排除香港快运。点选航班看历史，以预订页为准。</div><button id="export" class="row"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>导出本航线 CSV</button></footer>
+</main>
+<script>
+'use strict';
+const snapshot=null;
+const $=id=>document.getElementById(id), fmt=n=>'¥'+n.toLocaleString('en-US');
+const dateParts=t=>new Date(t+28800000).toISOString().slice(5,19).replace('-','/').replace('T',' ');
+const time=t=>dateParts(t).slice(6);
+const set=(id,s)=>$(id).textContent=s;
+const colors={MU:'#195db7',CA:'#bc384d',CX:'#017765',CZ:'#087caa',HX:'#cf5624','3U':'#6448ad'};
+const dates=null;
+const trips={
+  'bjs-hkg':{from:'北京',to:'香港',window:'06:00 – 11:59 起飞',cadence:1,limit:90,hours:12},
+  'hkg-bjs':{from:'香港',to:'北京',window:'全天起飞',cadence:12,limit:780,hours:24}
+};
+for(const [id,trip] of Object.entries(trips)){
+  trip.date=dates[id];
+  const [year,month,day]=trip.date.split('-').map(Number);
+  const week='日一二三四五六'[new Date(trip.date).getUTCDay()];
+  trip.label=year+' 年 '+month+' 月 '+day+' 日　周'+week+(month===1&&day===1?' · 元旦':'');
+  trip.end=Date.parse(trip.date+'T00:00:00+08:00')+trip.hours*3600000;
+  document.querySelector('[data-route="'+id+'"]').textContent=month+'.'+day+'　'+trip.from+' → '+trip.to;
+}
+const selected=()=>location.hash==='#hkg-bjs'?'hkg-bjs':'bjs-hkg';
+const cx=q=>q.flight.startsWith('CX');
+const arrival=q=>q.arrive+(q.next_day?'⁺¹':'');
+let route=selected(),trip=trips[route],cache,data,days=0,filter='',points=[],pointer=-1,activeAt=0,lastError=false;
+function chooseTrip(){
+  route=selected();trip=trips[route];filter='';
+  document.body.classList.toggle('reverse',route==='hkg-bjs');
+  for(const b of $('routes').children)b.setAttribute('aria-pressed',b.dataset.route===route);
+  const [from,to]=document.querySelectorAll('.route span');
+  const codes=route.toUpperCase().split('-');
+  from.innerHTML=trip.from+'<small>'+codes[0]+'</small>';
+  to.innerHTML=trip.to+'<small>'+codes[1]+'</small>';
+  set('date',trip.label);set('window',trip.window);set('cadence','约每 '+trip.cadence+' 小时采集');
+  document.title=trip.from+' → '+trip.to+' · '+trip.date+' 票价看板';
+  document.querySelector('.book').href='https://flights.ctrip.com/online/list/oneway-'+route+'?depdate='+trip.date+'&cabin=y&adult=1&child=0&infant=0';
+  $('flights').scrollTop=0;
+  if(cache){data=cache.routes[route];choice();render()}
+}
+$('routes').onclick=e=>{
+  const id=e.target.dataset.route;
+  if(id && id!==route){location.hash=id;chooseTrip()}
+};
+window.addEventListener('hashchange',()=>{if(route!==selected())chooseTrip()});
+function status(){
+  const last=data?.rows.at(-1);
+  const ended=(snapshot?cache.at:Date.now())>=trip.end;
+  const stale=last && !snapshot && !ended && (Date.now()-last.t>trip.limit*60000 || data.failed);
+  const problem=lastError?'刷新失败，请稍后重试。':stale?'最近未取得新报价，当前显示上次成功记录。':data?.skipped?'部分记录不完整，已自动跳过。':'';
+  set('problem',problem);$('problem').hidden=!problem;
+  for(const id of ['status','smallStatus']){
+    set(id,(snapshot?'离线快照':ended?'监控结束':problem?'上次成功':'更新于')+(last?' '+dateParts(last.t):' · 暂无记录'));
+    $(id).classList.toggle('warn',!!problem||!!snapshot||ended);
+  }
+}
+function choice(){
+  const flights=new Map(),airlines=new Set(),sel=$('filter');
+  for(const row of data.rows)for(const q of row.q){flights.set(q.flight,q.airline);if(!cx(q))airlines.add(q.airline)}
+  sel.replaceChildren(new Option('双线对比',''),new Option('全航线最低','all'),new Option('国泰最低','cx'));
+  for(const [label,entries] of [['按航司看最低价',[...airlines].map(a=>[a,'@'+a])],['按航班查看',[...flights.keys()].sort().map(f=>[f,f])]]){
+    const g=document.createElement('optgroup');g.label=label;
+    for(const [name,val] of entries)g.append(new Option(name,val));
+    sel.append(g);
+  }
+  sel.value=filter;
+  if(sel.selectedIndex===-1){filter='';sel.value=''}
+}
+function flightList(){
+  const quotes=data.rows.at(-1).q,sort=$('sort').value;
+  set('num',quotes.length+' 个航班号');
+  const qs=[...quotes].sort((a,b)=>sort==='price'?a.price-b.price:(sort==='arrive'?a.next_day-b.next_day:0)||a[sort].localeCompare(b[sort])||a.price-b.price);
+  $('flights').innerHTML=qs.map(q=>{
+    const code=q.flight.slice(0,2),color=colors[code]||'#496882', low=q.price===quotes[0].price;
+    return '<button class="rank" data-flight="'+q.flight+'" aria-pressed="'+(filter===q.flight||filter==='@'+q.airline||(filter==='cx'&&cx(q)))+'"><span class="mark" style="color:'+color+';background:'+color+'11">'+code+'</span><span class="who"><b>'+q.airline+'</b><small>'+q.flight+'</small></span><span class="when"><b>'+q.depart+' – '+arrival(q)+'</b><small>'+q.origin+' → '+q.destination+'</small></span><span class="money '+(low?'low':'')+'">'+fmt(q.price)+(low?'<small>最低价</small>':'')+'</span></button>'
+  }).join('');
+}
+let coord=[],chartW,chartH;
+function draw(){
+  $('tip').hidden=true;pointer=-1;
+  const g=$('plot'),w=chartW=$('graph').clientWidth,h=chartH=$('graph').clientHeight;
+  if(!w||!h)return;
+  const left=52,right=w-12,top=13,bottom=h-35;
+  const present=points.filter(p=>p.q);
+  coord=[];
+  if(!present.length){g.setAttribute('aria-label','暂无报价');g.innerHTML='<text x="50%" y="50%" text-anchor="middle" fill="#627887">所选时段暂无报价</text>';return}
+  const values=present.flatMap(p=>p.cx?[p.q.price,p.cx.price]:[p.q.price]), min=Math.min(...values),max=Math.max(...values);
+  const center=(min+max)/2;
+  const stepBase=Math.max(5,(max-min)/3,center*.008);
+  const order=10**Math.floor(Math.log10(stepBase));
+  const step=[1,2,2.5,3,4,5,10].find(i=>i*order>=stepBase)*order;
+  const floor=Math.max(0,Math.round(center/step)*step-2*step),ceiling=floor+step*4;
+  const start=points[0].t,end=points.at(-1).t,span=end-start,crossDay=dateParts(start).slice(0,5)!==dateParts(end).slice(0,5);
+  const x=t=>span?left+(right-left)*(t-start)/span:(left+right)/2;
+  const y=v=>top+(bottom-top)*(ceiling-v)/(ceiling-floor);
+  let svg='<defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#18afa2" stop-opacity=".20"/><stop offset="1" stop-color="#18afa2" stop-opacity=".015"/></linearGradient></defs>';
+  svg+='<g fill="#74899a" font-size="11.5">';
+  for(let i=0;i<=4;i++){
+    const value=floor+i*step,yp=y(value);
+    svg+='<path d="M'+left+' '+yp+'H'+right+'" stroke="#dfe9ed" stroke-dasharray="3 4"/><text x="'+(left-9)+'" y="'+(yp+4)+'" text-anchor="end">'+fmt(value)+'</text>';
+  }
+  const ticks=span?Math.min(points.length,Math.max(2,Math.floor((right-left)/(crossDay?100:71)))):1;
+  for(let i=0;i<ticks;i++){
+    const t=ticks===1?start:start+span*i/(ticks-1);
+    const label=!span||crossDay?dateParts(t).slice(0,11):span<60000?time(t):time(t).slice(0,5);
+    svg+='<text x="'+x(t)+'" y="'+(h-9)+'" text-anchor="'+(ticks===1?'middle':!i?'start':i===ticks-1?'end':'middle')+'">'+label+'</text>';
+  }
+  svg+='</g>';
+  coord=present.map(p=>({...p,x:x(p.t),y:y(p.q.price),cy:p.cx?y(p.cx.price):null}));
+  const latest=coord.at(-1);
+  function series(key,stroke){
+    const secondary=key==='cx';
+    let line=[];
+    function flush(){
+      if(!line.length)return;
+      if(line.length>1){
+        const d='M'+line.map(p=>p.x+' '+p.y).join(' L');
+        if(!secondary)svg+='<path d="'+d+' V'+bottom+' H'+line[0].x+' Z" fill="url(#area)"/>';
+        svg+='<path data-series="'+key+'" d="'+d+'" stroke="'+stroke+'" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round" '+(secondary?'stroke-dasharray="7 6"':'')+'/>';
+      }
+      for(const p of line){
+        const last=p.t===points.at(-1).t;
+        if(last)svg+='<circle cx="'+p.x+'" cy="'+p.y+'" r="10" fill="'+stroke+'" opacity=".12"/>';
+        if(last||line.length<36){
+          const radius=secondary&&p.tied?6.6:last?4.8:3.5;
+          svg+='<circle data-dot="'+key+'" cx="'+p.x+'" cy="'+p.y+'" r="'+radius+'" stroke="'+stroke+'" stroke-width="2.2" fill="'+(secondary&&p.tied?'none':last?stroke:'white')+'"/>';
+        }
+      }
+      line=[];
+    }
+    for(const p of points){
+      const offer=p[key];
+      if(!offer||(line.length&&p.t-line.at(-1).t>trip.limit*60000))flush();
+      if(offer)line.push({t:p.t,x:x(p.t),y:y(offer.price),tied:p.q.price===p.cx?.price});
+    }
+    flush();
+  }
+  series('q',filter==='cx'?'#c5602e':'#00887e');
+  if(!filter)series('cx','#c5602e');
+  function annotate(offer,yp,color,offset){
+    if(!offer||latest.t!==points.at(-1).t)return;
+    const tx=span?latest.x-6:latest.x+12;
+    svg+='<text x="'+tx+'" y="'+(yp+offset)+'" fill="'+color+'" font-size="13" stroke="white" stroke-width="3" paint-order="stroke" font-weight="bold" text-anchor="'+(span?'end':'start')+'">'+fmt(offer.price)+'</text>';
+  }
+  const close=latest.cx && latest.y-latest.cy<41;
+  annotate(latest.q,latest.y,filter==='cx'?'#b45221':'#00776f',close||latest.y<29?21:-13);
+  annotate(latest.cx,latest.cy,'#b45221',!close&&latest.cy<29?21:-13);
+  g.innerHTML=svg+'<g id="cursor"></g>';
+  g.setAttribute('aria-label',(filter?$('filter').selectedOptions[0].text:'全航线与国泰最低价')+'，区间 '+fmt(min)+' 至 '+fmt(max)+'，共 '+present.length+' 次');
+}
+function inspect(i){
+  if(!coord.length)return;
+  pointer=Math.min(coord.length-1,Math.max(0,i));
+  const p=coord[pointer],q=p.q,tip=$('tip');
+  const mark=(y,c,r)=>'<circle cx="'+p.x+'" cy="'+y+'" r="'+r+'" fill="white" stroke="'+c+'" stroke-width="2.5"/>';
+  $('cursor').innerHTML='<path d="M'+p.x+' 10V'+(chartH-35)+'" stroke="#328e91" stroke-dasharray="4 3"/>'+(p.cx?mark(p.cy,'#cc652f',7):'')+mark(p.y,filter==='cx'?'#cc652f':'#008f83',4);
+  const quote=(name,o)=>'<div>'+name+'<strong>'+(o?fmt(o.price):'暂无')+'</strong>'+(o?o.flight:'')+'</div>';
+  tip.innerHTML='<time>'+dateParts(p.t)+'</time>'+(filter?quote(q.airline,q)+q.origin+' '+q.depart+' → '+q.destination+' '+arrival(q):
+    quote('全航线',q)+quote('国　泰',p.cx)+(p.cx?'<div class="spread">价差 '+fmt(p.cx.price-q.price)+'</div>':''));
+  tip.hidden=false;
+  tip.style.left=Math.max(0,Math.min(chartW-tip.offsetWidth,p.x>chartW/2?p.x-tip.offsetWidth-14:p.x+14))+'px';
+  tip.style.top=Math.max(0,(chartH-tip.offsetHeight-23)/2)+'px';
+}
+function hideTip(){if($('cursor'))$('cursor').replaceChildren();$('tip').hidden=true;pointer=-1}
+for(const event of ['pointerdown','pointermove'])$('graph').addEventListener(event,e=>{
+  const x=e.clientX-$('graph').getBoundingClientRect().left;
+  const index=coord.reduce((best,p,i)=>Math.abs(p.x-x)<Math.abs(coord[best].x-x)?i:best,0);
+  inspect(index)
+});
+$('graph').onpointerleave=e=>{if(e.pointerType!=='touch')hideTip()};
+$('graph').onblur=hideTip;
+$('graph').onkeydown=e=>{if(e.key==='Escape')hideTip();if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();inspect(pointer===-1?coord.length-1:pointer+(e.key==='ArrowRight'?1:-1))}};
+function render(){
+  status();$('blank').hidden=!!data.rows.length;$('content').hidden=$('export').hidden=!data.rows.length;
+  if(!data.rows.length){points=[];set('blank','暂时没有可用的报价记录');return}
+  flightList();
+  const pick=r=>r.q.find(q=>!filter||filter==='all'||(filter==='cx'&&cx(q))||q.flight===filter||'@'+q.airline===filter);
+  const now=data.rows.at(-1).t;
+  points=data.rows.filter(r=>!days||r.t>=now-days*86400000)
+    .map(r=>({t:r.t,q:pick(r),cx:filter?null:r.q.find(cx)}));
+  const values=points.filter(p=>p.q).map(p=>p.q.price);
+  const current=points.at(-1).q,other=points.at(-1).cx;
+  $('compare').hidden=!!filter;$('solo').hidden=!filter;
+  $('stats').classList.toggle('compare',!filter);
+  $('singlePoint').hidden=points.length!==1||!current;
+  set('minTitle',filter?'区间最低':'区间航线最低');
+  set('maxTitle',filter?'区间最高':'区间国泰最低');
+  set('min',values.length?fmt(Math.min(...values)):'—');
+  set('count',values.length);
+  if(!filter){
+    const cxValues=points.filter(p=>p.cx).map(p=>p.cx.price);
+    for(const [id,q] of [['all',current],['cx',other]]){
+      set(id+'Price',q?fmt(q.price):'—');
+      set(id+'Flight',q?q.flight+' · '+q.depart:'暂无报价');
+    }
+    set('gap',other?fmt(other.price-current.price):'—');
+    set('gapNote',other?(other.price===current.price?'两者同价':'国泰较高'):'暂无对比');
+    set('max',cxValues.length?fmt(Math.min(...cxValues)):'—');
+  }else{
+    const prev=points.at(-2)?.q;
+    const change=current&&prev?current.price-prev.price:null;
+    set('label',$('filter').selectedOptions[0].text+(filter.startsWith('@')?'最低价':'')+' · 最新含税价');
+    $('price').innerHTML=current?'<small>¥</small>'+current.price.toLocaleString('en-US'):'暂无';
+    $('delta').hidden=change===null;
+    $('delta').className='change '+(change>0?'up':change<0?'down':'');
+    set('delta',change?(change>0?'↑ ':'↓ ')+fmt(Math.abs(change)):'较上次持平');
+    set('detail',current?current.airline+' '+current.flight+'　'+current.origin+' '+current.depart+' → '+current.destination+' '+arrival(current):'最近一次查询未找到对应报价');
+    set('max',values.length?fmt(Math.max(...values)):'—');
+  }
+  draw()
+}
+$('flights').onclick=e=>{
+  const el=e.target.closest('[data-flight]');if(!el)return;
+  filter=filter===el.dataset.flight?'':el.dataset.flight;$('filter').value=filter;render();
+  if(innerWidth<=840)document.querySelector('.trend').scrollIntoView({behavior:'smooth',block:'start'});
+};
+$('filter').onchange=e=>{filter=e.target.value;render()};
+$('sort').onchange=flightList;
+$('range').onclick=e=>{
+  if(e.target.dataset.days===undefined)return;
+  days=+e.target.dataset.days;
+  for(const b of $('range').children)b.setAttribute('aria-pressed',b===e.target);
+  render()
+};
+$('export').onclick=()=>{
+  const lines=['查询时间(北京时间),航司,航班,出发地,起飞,目的地,到达,次日到达,含税人民币,航线最低,国泰最低'];
+  for(const r of data.rows)for(const q of r.q)lines.push([new Date(r.t+28800000).toISOString().slice(0,19).replace('T',' '),q.airline,q.flight,q.origin,q.depart,q.destination,q.arrive,q.next_day?'是':'否',q.price,r.q[0].price,r.q.find(cx)?.price??''].join(','));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download=trip.from+'-'+trip.to+'_'+trip.date+'_票价记录.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+};
+async function refresh(){
+  if($('refresh').disabled)return;
+  $('refresh').disabled=true;
+  try{
+    const r=snapshot||await fetch('routes.json',{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(res=>{if(!res.ok)throw Error();return res.json()});
+    lastError=false;
+    const next=r.routes[route];
+    const same=data&&data.rows.length===next.rows.length&&JSON.stringify(data.rows.at(-1))===JSON.stringify(next.rows.at(-1));
+    cache=r;data=next;
+    if(!same){choice();render()}else status();
+  }catch(e){lastError=true;status();if(!data)set('blank','暂时无法读取报价，请刷新重试。')}
+  finally{$('refresh').disabled=false;activeAt=Date.now()}
+}
+$('refresh').onclick=refresh;$('refresh').hidden=!!snapshot;
+chooseTrip();
+new ResizeObserver(draw).observe($('graph'));
+refresh();
+if(!snapshot){
+  setInterval(()=>{if(!document.hidden)refresh()},60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-activeAt>15000)refresh()});
+}
+</script></body></html>

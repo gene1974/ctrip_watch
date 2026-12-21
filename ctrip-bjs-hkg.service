@@ -1,0 +1,10 @@
+[Unit]
+Description=Ctrip BJS to HKG morning fares
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/flight/ctrip_watch
+ExecStart=%h/flight/ctrip_watch/.venv/bin/python watch.py
+TimeoutStartSec=100
+UMask=0077
+NoNewPrivileges=true

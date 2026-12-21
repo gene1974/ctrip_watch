@@ -1,0 +1,9 @@
+[Unit]
+Description=Renew short-lived HTTPS certificate for flight dashboard
+After=network-online.target
+[Service]
+User=__SERVICE_USER__
+WorkingDirectory=__PROJECT_DIR__
+Type=oneshot
+ExecStart=__PROJECT_DIR__/cert-env/bin/certbot renew -q --config-dir __PROJECT_DIR__/cert-data --work-dir __PROJECT_DIR__/cert-work --logs-dir __PROJECT_DIR__/cert-log --no-random-sleep-on-renew
+ExecStartPost=+/usr/sbin/nginx -s reload

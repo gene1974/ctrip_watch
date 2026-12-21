@@ -1,0 +1,12 @@
+[Unit]
+Description=Provision the flight board IP certificate after cloud firewall opens
+After=network-online.target nginx.service
+Requires=nginx.service
+ConditionPathExists=!/etc/nginx/sites-enabled/flight-https
+[Service]
+User=__SERVICE_USER__
+WorkingDirectory=__PROJECT_DIR__
+Type=oneshot
+TimeoutStartSec=150s
+ExecStart=__PROJECT_DIR__/cert-env/bin/certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --preferred-profile shortlived --webroot -w /var/www/flight-acme --ip-address __PUBLIC_IP__ --config-dir __PROJECT_DIR__/cert-data --work-dir __PROJECT_DIR__/cert-work --logs-dir __PROJECT_DIR__/cert-log --keep-until-expiring
+ExecStartPost=+/usr/local/sbin/flight-enable-https

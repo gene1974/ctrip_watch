@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Ctrip morning flights hourly with jitter
+
+[Timer]
+OnCalendar=*-*-* *:50:00 Asia/Shanghai
+Persistent=true
+RandomizedDelaySec=20min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

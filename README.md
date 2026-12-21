@@ -9,6 +9,22 @@
 
 按照北京时间核对出行日期、机场、舱位、可见价格、币种和含税标志。两个方向均排除香港快运和已经起飞的航班，分别记录全航线及国泰 CX 的历史最低价。只有严格低于对应纪录时才推送。同一报价同时刷新两项纪录时合并通知。失败时保留原有推送基准。
 
+## 国泰官网
+
+香港机场 HKG 出发或到达的监控任务默认同时查询[国泰订票日历](https://www.cathaypacific.com/cx/en_HK/book-a-trip.handler.html)。北京使用首都机场 PEK。紫色点线是所选日期、单程经济舱、1 名成人的全天起价。日历不提供可核对的航班号、时段、实际承运人和经停信息，因此不能据此认定为指定直飞航班的可售价格。其历史和携程分开保存，不参与携程低价提醒。预订前请到官网确认。
+
+记录保存在 `private/cathay/` 下，按航线和日期分开。非人民币报价保留原币，人民币估算使用[欧洲央行参考汇率](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)，缺失或过期时只显示原币。官网没有返回价格时不重复使用旧价。
+
+安装 Google Chrome、Xvfb、xauth 和项目依赖后，将独立的用户服务模板装到现有监控账号。由正常的机票采集触发，沿用原有频率和扰动。`--dry-run` 不启动官网采集。无需登录国泰，程序不会提交订单。
+
+```sh
+npm ci
+install -m 600 cathay@.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+# 手工测试会写入一条真实采集记录
+systemctl --user start cathay@bjs-hkg.service
+```
+
 ## 本地配置
 
 仓库只提供示例日期和模拟测试数据。新部署可使用 Linux、Python 3.10 及以上版本、curl、Node.js 22 和 systemd。以下命令在项目根目录运行。
@@ -46,7 +62,7 @@ systemctl --user disable --now ctrip-bjs-hkg.timer
 
 首次执行 `node dashboard/server.mjs --init` 生成独立的看板访问密钥和酒店管理密钥，已有文件不会被覆盖。安装用户服务 `dashboard/flight-board.service` 后启动，或直接运行 `node dashboard/server.mjs`。服务只监听回环地址的 18763 端口。访问路径由斜线、`.view-key` 内容及尾部斜线组成，持链接者可以读取看板，请勿公开。
 
-看板每分钟刷新本地数据。默认展示每次采集的全航线最低价和国泰最低价，以及同一时间点的价差。缺失的国泰报价留空，相邻有效记录间隔超出 90 分钟或 13 小时则对应航线断线。可筛选单个航司和航班，或导出当前航线完整历史。可通过以下命令生成包含票价数据的离线快照。
+看板每分钟刷新本地数据。默认展示携程全航线最低价、携程国泰最低价和国泰官网全天起价，价差只计算同一次携程采集的两项。缺失的国泰报价留空，相邻有效记录间隔超出 90 分钟或 13 小时则对应航线断线。可筛选单个航司和航班，或导出当前航线完整历史。可通过以下命令生成包含票价数据的离线快照。
 
 ```sh
 umask 077

@@ -28,3 +28,26 @@ test('filter HK Express before ranking historical fares, including aliases',()=>
  assert.deepEqual(a.rows[0].q,[inbound,cx]);
  assert.equal(filterHistory(batch([{...offer,flight:'UO12'},offer])).rows[0].q.length,1);
 });
+
+import {calendarHistory} from './server.mjs';
+import cathay from '../cathay.cjs';
+test('Cathay defaults for either Hong Kong endpoint and checks dates',()=>{
+  const date='2030-04-01';
+  for(const [id,from,to] of [['hkg-bjs','HKG','PEK'],['bjs-hkg','PEK','HKG'],['nrt-hkg','NRT','HKG']]){
+    assert.deepEqual(cathay.itinerary(id,{[id]:{date}}),{from,to,date});
+  }
+  assert.equal(cathay.itinerary('pek-nrt',{}),null);
+  assert.throws(()=>cathay.itinerary('hkg-pek',{'hkg-pek':{date:'2030-02-30'}}));
+});
+test('native amounts, dated ECB conversion, strict calendar isolation',()=>{
+  const xml="<Cube time='2030-04-01'><Cube currency='CNY' rate='7.2'/><Cube currency='HKD' rate='8'/></Cube>";
+  const start=Date.parse('2030-04-02');
+  assert.deepEqual(cathay.convert(xml,'HKD',1000,start),{price:900,fxDate:'2030-04-01'});
+  assert.throws(()=>cathay.convert(xml,'HKD',1000,start+8*86400000));
+  assert.throws(()=>cathay.convert(xml,'USD',1000,start));
+  const date='2030-04-04',r={start:100,at:101,from:'PEK',to:'HKG',date,currency:'CNY',amount:1000,other:'private'};
+  const data=[r,{...r,from:'PKX'},{...r,date:'2030-04-05'},{...r,currency:'HKD',price:1000},{...r,amount:null}];
+  assert.deepEqual(calendarHistory(data.map(x=>JSON.stringify(x)).join('\n'),'bjs-hkg',date),[
+    {start:100,at:101,currency:'CNY',amount:1000,price:1000},{start:100,at:101,currency:'HKD',amount:1000},{start:100,at:101}
+  ]);
+});

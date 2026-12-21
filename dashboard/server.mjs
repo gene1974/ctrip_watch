@@ -42,7 +42,38 @@ export function filterHistory(raw,id='bjs-hkg') {
   return {rows:rows.sort((a,b)=>a.t-b.t),skipped};
 }
 
+// Calendar fares cover the whole day. Never mix them into flight-specific quotes.
+export function calendarHistory(raw,id,day) {
+  const [origin,destination]=id.toUpperCase().split('-').map(c=>c==='BJS'?'PEK':c);
+  const rows=[];
+  for(const line of raw.split('\n')){
+    if(!line.trim())continue;
+    try{
+      const {from,to,date,start,at,currency,amount,price,fxDate}=JSON.parse(line);
+      if(from!==origin||to!==destination||date!==day||!Number.isSafeInteger(start)
+        ||!Number.isSafeInteger(at)||start<=0||at<start||at-start>300000||at>Date.now()+60000)continue;
+      const r={start,at};
+      if(typeof currency==='string' && /^[A-Z]{3}$/.test(currency)&&Number.isSafeInteger(amount)&&amount>0){
+        Object.assign(r,{currency,amount});
+        if(currency==='CNY')r.price=amount;
+        else if(typeof fxDate==='string'&&/^\d{4}-\d\d-\d\d$/.test(fxDate)
+          && Number.isSafeInteger(price)&&price>0&&at>=Date.parse(fxDate)&&at-Date.parse(fxDate)<8*86400000)
+          Object.assign(r,{price,fxDate});
+      }
+      rows.push(r);
+    }catch{}
+  }
+  return rows.sort((a,b)=>a.start-b.start);
+}
+
 function loadRoute(id){
+  const day=routes[id].day;
+  let direct=[];
+  try{direct=calendarHistory(read('private/cathay/'+id+'-'+day+'.jsonl'),id,day)}catch{}
+  return {...loadCtrip(id),direct};
+}
+
+function loadCtrip(id){
   const {dir}=routes[id];
   let result;
   try {result=filterHistory(read(dir+'history.jsonl'),id)}
@@ -111,7 +142,7 @@ function main(){
     const date=config[id].date;
     if(typeof date!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)
         || new Date(date).toISOString().slice(0,10)!==date)throw Error('Invalid route date');
-    dates[id]=date;
+    routes[id].day=dates[id]=date;
   }
   routes['hkg-bjs'].dir='hkg-bjs-'+dates['hkg-bjs'].replaceAll('-','')+'/';
   const html=read('dashboard/index.html').replace('const dates=null;', 'const dates='+JSON.stringify(dates)+';');

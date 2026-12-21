@@ -1,0 +1,10 @@
+[Unit]
+Description=Cathay Pacific booking calendar for %i
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/flight/ctrip_watch
+ExecStart=/usr/bin/xvfb-run -a /usr/bin/node cathay.cjs %i
+TimeoutStartSec=240
+UMask=0077
+NoNewPrivileges=true

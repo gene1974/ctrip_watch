@@ -31,6 +31,10 @@ class Route:
     baseline: int | None = None
 
     @property
+    def cathay_default(self):
+        return "HKG" in (self.src, self.dst)
+
+    @property
     def title(self):
         return f"{self.day.month}.{self.day.day} {CITIES[self.src]} - {CITIES[self.dst]}"
 
@@ -256,6 +260,13 @@ def main():
         if args.dry_run:
             print(json.dumps(fetch(now, route), ensure_ascii=False))
             return
+        if __name__ == "__main__" and route.cathay_default:
+            # Independent user service. A browser or network failure must not block Ctrip.
+            try:
+                subprocess.run(["systemctl", "--user", "start", "--no-block",
+                                f"cathay@{args.route}.service"], check=True, timeout=5)
+            except (OSError, subprocess.SubprocessError):
+                print("Cathay service unavailable", flush=True)
         state = json.loads(path.read_text()) if path.exists() else dict(failures=0)
         state["last_attempt"] = now.isoformat()
         try:

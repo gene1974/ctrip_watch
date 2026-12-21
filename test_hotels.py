@@ -112,3 +112,65 @@ def test_bad_token_and_unique_filters(setup, monkeypatch):
     monkeypatch.setattr(h, "trip", lambda *args: dict(hotels=[hotel], pagination=dict(totalCount=1)))
     r = h.api(db, dict(op="search", query=dict(q, cancel=True)))
     assert len(h.api(db, dict(op="add", token=r["hits"][0]["token"]))["items"]) == 2
+
+
+def test_date_cap_exact_boundary_and_silent_low(setup, monkeypatch):
+    db, q = setup
+    hotel = sample(q, "2500", "1600")
+    monkeypatch.setattr(h, "trip", lambda *args: dict(hotels=[hotel], pagination=dict(totalCount=1)))
+    token = h.api(db, dict(op="search", query=q))["hits"][0]["token"]
+    first = h.api(db, dict(op="add", token=token))["items"][0]
+    data = h.api(db, dict(op="budget", date=q["start"], amount=150000))
+    assert data["items"][0] == first and data["dateBudgets"][q["start"]] == 150000
+    send = Mock()
+    over = due(db, monkeypatch, [sample(q, "2000", "1100")], send)
+    assert over["points"][-1][1] == over["low"] == 200000
+    send.assert_not_called()
+    for value in ["1500.01", "1500", "1500", "1499.99"]:
+        item = sample(q, value, str(h.Decimal(value)-900))
+        due(db, monkeypatch, [item], send)
+    assert [(c.args[1]["price"], c.args[2]) for c in send.call_args_list] == [(150000, 150001), (149999, 150000)]
+
+
+def test_date_inheritance_override_and_removal(setup, monkeypatch):
+    db, q = setup
+    day = q["start"]
+    h.api(db, dict(op="budget", date=day, amount=95000))
+    key = subscribe(db, q, monkeypatch)
+    assert h.effective_budget(db, key, day) == 95000
+    assert h.effective_budget(db, "other", q["end"]) is None
+    h.api(db, dict(op="budget", id=key, amount=98000))
+    h.api(db, dict(op="budget", date=day, amount=94000))
+    assert h.effective_budget(db, key, day) == 98000
+    assert h.effective_budget(db, "other", day) == 94000
+    send = Mock()
+    due(db, monkeypatch, [sample(q, "970", "70")], send)
+    send.assert_called_once()
+    h.api(db, dict(op="budget", id=key, amount=None))
+    assert h.effective_budget(db, key, day) == 94000
+    due(db, monkeypatch, [sample(q, "960", "60")], send)
+    h.api(db, dict(op="budget", date=day, amount=None))
+    assert h.effective_budget(db, key, day) is None
+    due(db, monkeypatch, [sample(q, "965", "65")], send)
+    send.assert_called_once()
+    due(db, monkeypatch, [sample(q, "955", "55")], send)
+    assert send.call_count == 2
+
+
+def test_budget_validation_and_atomic_add(setup, monkeypatch):
+    db, q = setup
+    monkeypatch.setattr(h, "trip", lambda *args: dict(hotels=[sample(q)], pagination=dict(totalCount=1)))
+    token = h.api(db, dict(op="search", query=q))["hits"][0]["token"]
+    for amount in (0, -10, 112.5, True, "100", 10**13):
+        with pytest.raises(h.InputError):
+            h.api(db, dict(op="add", token=token, amount=amount))
+        assert not h.board(db)["items"]
+    sub = h.api(db, dict(op="add", token=token, amount=85055))["items"][0]
+    assert sub["budget"] == 85055
+    for params in [dict(id=sub["id"]), dict(date="bad", amount=1200), dict(id="lost", amount=9900),
+                   dict(date=q["start"], id=sub["id"], amount=11000)]:
+        with pytest.raises(h.InputError):
+            h.api(db, dict(op="budget", **params))
+    assert h.board(db)["items"][0]["budget"] == 85055
+    h.api(db, dict(op="cancel", id=sub["id"]))
+    assert not db.execute("SELECT * FROM budgets").fetchall()

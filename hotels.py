@@ -162,6 +162,10 @@ def database():
         current TEXT, low INTEGER, due INTEGER, status TEXT, created INTEGER);
     CREATE TABLE IF NOT EXISTS samples(
         id TEXT, t INTEGER, price INTEGER, room TEXT, PRIMARY KEY(id,t));
+    CREATE TABLE IF NOT EXISTS budgets(
+        scope TEXT NOT NULL CHECK(scope IN ('date','subscription')),
+        target TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount>0),
+        PRIMARY KEY(scope,target));
     CREATE TABLE IF NOT EXISTS candidates(
         token TEXT PRIMARY KEY, t INTEGER, query TEXT, offer TEXT);
     """)
@@ -182,13 +186,36 @@ def expire(db):
         db.execute("DELETE FROM candidates WHERE t<?", (int(time.time())-900,))
 
 
+def set_budget(db, scope, target, amount):
+    # API amounts are integer fen. Null is an explicit request to remove a cap.
+    if amount is None:
+        db.execute("DELETE FROM budgets WHERE scope=? AND target=?", (scope, target))
+        return
+    if type(amount) is not int or not 0 < amount <= 10**12:
+        raise InputError("请输入有效的预算金额")
+    db.execute("""INSERT INTO budgets(scope,target,amount) VALUES(?,?,?)
+                  ON CONFLICT(scope,target) DO UPDATE SET amount=excluded.amount""",
+               (scope, target, amount))
+
+
+def effective_budget(db, key, start):
+    row = db.execute("""SELECT amount FROM budgets
+                        WHERE (scope='subscription' AND target=?) OR (scope='date' AND target=?)
+                        ORDER BY scope='subscription' DESC LIMIT 1""", (key, start)).fetchone()
+    return row[0] if row else None
+
+
 def board(db):
+    budgets = {"date": {}, "subscription": {}}
+    for scope, target, amount in db.execute("SELECT scope,target,amount FROM budgets"):
+        budgets[scope][target] = amount
     items = []
     for row in db.execute("SELECT * FROM subscriptions ORDER BY created DESC"):
         points = [list(p) for p in db.execute("SELECT t,price FROM samples WHERE id=? ORDER BY t", (row["id"],))]
         items.append(dict(id=row["id"], q=json.loads(row["query"]), item=json.loads(row["current"]),
+                          budget=budgets["subscription"].get(row["id"]),
                           low=row["low"], due=row["due"], status=row["status"], points=points))
-    return dict(items=items, today=today())
+    return dict(items=items, today=today(), dateBudgets=budgets["date"])
 
 
 def api(db, req):
@@ -211,12 +238,29 @@ def api(db, req):
                 h["token"] = token
         more = page*20 < (data["pagination"].get("totalCount") or 0)
         return dict(hits=hits, more=more, q=q, t=t)
-    if op not in ("add", "cancel"):
+    if op not in ("add", "cancel", "budget"):
         raise InputError("无效操作")
     with db:
         db.execute("BEGIN IMMEDIATE")
-        if op == "cancel":
+        if op == "budget":
+            if "amount" not in req or ("id" in req) == ("date" in req):
+                raise InputError("请选择入住日期或一条订阅")
+            if "date" in req:
+                day = req["date"]
+                try:
+                    if date.fromisoformat(day).isoformat() != day or day < today():
+                        raise ValueError
+                except (ValueError, TypeError):
+                    raise InputError("请选择今天或之后的入住日期")
+                set_budget(db, "date", day, req["amount"])
+            else:
+                key = clean(req.get("id"), 40)
+                if not db.execute("SELECT 1 FROM subscriptions WHERE id=? AND due IS NOT NULL", (key,)).fetchone():
+                    raise InputError("该订阅已结束或已取消")
+                set_budget(db, "subscription", key, req["amount"])
+        elif op == "cancel":
             key = clean(req.get("id"), 40)
+            set_budget(db, "subscription", key, None)
             db.execute("DELETE FROM samples WHERE id=?", (key,))
             db.execute("DELETE FROM subscriptions WHERE id=?", (key,))
         else:
@@ -231,6 +275,8 @@ def api(db, req):
                 db.execute("INSERT INTO subscriptions VALUES(?,?,?,?,?,?,?,?,?)",
                            (key, unique, row["query"], h["hotel"], row["offer"], h["price"], schedule(t), "ok", t))
                 db.execute("INSERT INTO samples VALUES(?,?,?,?)", (key, row["t"], h["price"], h["room"]))
+                if req.get("amount") is not None:
+                    set_budget(db, "subscription", key, req["amount"])
     return board(db)
 
 
@@ -285,12 +331,18 @@ def check(db, row, send=notify):
         low = live["low"]
         db.execute("INSERT INTO samples VALUES(?,?,?,?)", (row["id"], t, h and h["price"], h and h["room"]))
         if h and h["price"] < low:
-            try:
-                send(q, h, low, t)
+            # Read inside the write transaction, after the potentially slow lookup.
+            cap = effective_budget(db, row["id"], q["start"])
+            if cap is not None and h["price"] > cap:
+                # A suppressed low still counts: lifting a cap never replays past drops.
                 low = h["price"]
-            except Exception as e:
-                status = "push_failed"
-                print("hotel push", type(e).__name__, flush=True)
+            else:
+                try:
+                    send(q, h, low, t)
+                    low = h["price"]
+                except Exception as e:
+                    status = "push_failed"
+                    print("hotel push", type(e).__name__, flush=True)
         db.execute("UPDATE subscriptions SET current=?,low=?,due=?,status=? WHERE id=?",
                    (json.dumps(h or old), low, schedule(t), status, row["id"]))
 

@@ -72,6 +72,18 @@ dialog{max-width:min(400px,91vw);color:var(--ink)}dialog::backdrop{background:#0
 @media(min-width:611px){#phoneAdults{display:none}}
 @media(max-width:370px){.hero{padding-left:12px}.hero p{font-size:11px}.fields{gap:7px}input[type=date]{font-size:13px}.card .rowend{flex-wrap:wrap}#kids{font-size:12px}}
 @media(max-width:610px){#trend>.line:first-child{flex-wrap:wrap}#dates{max-width:100%;font-size:12px}.action #kids{font-size:13px}#trend .line.hint{flex-wrap:wrap}}
+.bar #byDate{margin-left:auto;align-self:flex-start;padding:5px 12px;margin-top:-4px;border:1px solid #bcdfda;background:#e6f5f2;border-radius:9px;color:var(--teal);font-size:14px}
+#dateCaps{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 15px}
+.budgetBtn,#dateCaps button{font-size:13px;color:var(--teal);background:#edf8f6;border-radius:7px;padding:5px 9px}
+.budgetBtn{margin-left:auto}.budgetBtn:hover,#dateCaps button:hover,.bar #byDate:hover{background:#d8efeb}
+#budgetDialog{width:400px}#budgetDialog label{margin-top:14px;font-size:14px}
+#budgetDialog input{font-size:16px}#budgetContext{font-size:14px;overflow-wrap:anywhere}
+#budgetDates{margin-top:8px}#budgetDates button{padding:4px 9px;border-radius:6px;background:#eef3f7;font-size:12px}
+#budgetDates button[aria-pressed=true]{color:var(--teal);background:var(--pale)}
+#budgetDialog .tools{flex-wrap:wrap;gap:8px}#budgetClear{margin-right:auto;color:#a34323;font-weight:500;padding:8px 0}
+#budgetHint{background:#eff8f7;color:#275f61;padding:10px 12px;border-radius:8px}
+@media(max-width:500px){.bar{gap:13px}.bar #byDate{font-size:13px;padding:6px 8px}.bar button{font-size:14px}.budgetBtn{margin-left:0}#budgetDialog .tools button{font-size:13px}#budgetDialog .primary,#budgetDialog .soft{padding:8px 11px}}
+@media(max-width:370px){.bar{gap:9px}.bar button{font-size:13px}.bar span{margin-left:3px;min-width:17px;padding:1px 4px}.bar #byDate{padding:5px 6px;font-size:12px}}
 </style>
 <body><main>
 <header>
@@ -122,7 +134,8 @@ dialog{max-width:min(400px,91vw);color:var(--ink)}dialog::backdrop{background:#0
 <label class="check"><input type="checkbox" id="cancel">免费取消</label>
 <button class="primary" id="search"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg>搜索酒店</button>
 </div></form>
-<div class="bar"><button id="myTab" aria-selected="true">我的订阅<span id="count">0</span></button><button id="resultTab" aria-selected="false">搜索结果</button></div>
+<div class="bar"><button id="myTab" aria-selected="true">我的订阅<span id="count">0</span></button><button id="resultTab" aria-selected="false">搜索结果</button><button id="byDate">日期预算</button></div>
+<div id="dateCaps" hidden></div>
 <div id="error" role="alert" class="error" hidden></div>
 <section id="watch">
 <div id="empty" class="panel empty">
@@ -147,6 +160,17 @@ dialog{max-width:min(400px,91vw);color:var(--ink)}dialog::backdrop{background:#0
 </div>
 <div id="flash" role="status" hidden></div>
 <dialog id="dialog"><h2>取消酒店订阅？</h2><p id="confirmText"></p><p>将停止查价并删除这条订阅的价格历史，不影响酒店订单。</p><div class="tools"><button id="back" class="soft">保留订阅</button><button id="confirm" class="primary">确认取消</button></div></dialog>
+<dialog id="budgetDialog" aria-labelledby="budgetTitle">
+<form id="budgetForm">
+<h2 id="budgetTitle">日期预算</h2>
+<div id="dateFields"><label>入住日期<input id="budgetDate" type="date" required></label>
+<div class="items" id="budgetDates"></div></div>
+<p id="budgetContext"></p>
+<label>全程含税预算上限（人民币）<input id="amount" inputmode="decimal" autocomplete="off" maxlength="16" placeholder="留空不限" aria-describedby="budgetHint"></label>
+<p id="budgetHint" class="hint"></p>
+<p id="budgetError" class="error" role="alert" hidden></p>
+<div class="tools"><button type="button" id="budgetClear">清除预算</button><button type="button" id="budgetBack" class="soft">取消</button><button class="primary" id="budgetSave">保存</button></div>
+</form></dialog>
 </main>
 <script>
 'use strict';
@@ -163,6 +187,7 @@ const summary=q=>when(q)+' · '+guests(q)+' · '+terms(q);
 const group=q=>JSON.stringify([q.start,q.end,q.adults,q.kids]);
 const same=(s,h,q)=>s.item.hotel===h.hotel&&group(s.q)===group(q)&&s.q.cancel===q.cancel&&s.q.meal===q.meal;
 const storage='hotel-admin-v1';
+let budgets={},editing=null;
 let key='',subs=[],results=null,page=1,jobs=0,toastTimer,pending=null,searching=false;
 const create=(tag,cls='',text='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el};
 function toast(msg){
@@ -186,6 +211,15 @@ async function call(op,args={}){
 }
 function update(data){
  subs=data.items;
+ budgets=data.dateBudgets||{};
+ $('budgetDate').min=data.today;
+ const days=Object.keys(budgets).filter(d=>d>=data.today).sort();
+ $('dateCaps').hidden=!days.length;
+ $('dateCaps').replaceChildren(...days.map(day=>{
+   const btn=create('button','',day+' 入住 · 预算 '+money(budgets[day])+'　编辑');
+   btn.onclick=()=>editDate(day);
+   return btn;
+ }));
  $('count').textContent=subs.filter(s=>s.due).length;
  $('syncTime').textContent='更新于 '+dateStr(Date.now()/1000).slice(6);
  $('start').min=data.today;
@@ -198,7 +232,7 @@ function update(data){
  watchList();renderResults();
 }
 async function refresh(){
- if(!key||jobs||$('dialog').open)return;
+ if(!key||jobs||$('dialog').open||$('budgetDialog').open)return;
  jobs++;
  try{
    const data=await call('list');
@@ -260,6 +294,87 @@ async function search(query,n){
 }
 $('prev').onclick=()=>search(results.q,page-1);
 $('next').onclick=()=>search(results.q,page+1);
+function parseBudget(){
+ const raw=$('amount').value.trim();
+ if(!raw)return null;
+ if(!/^[0-9]+(?:\.[0-9]{1,2})?$/.test(raw))throw Error('请输入正数，最多两位小数');
+ const [yuan,part='']=raw.split('.');
+ const cents=Number(yuan)*100+Number(part.padEnd(2,'0'));
+ if(cents<1||cents>1e12)throw Error('请输入有效的预算金额');
+ return cents;
+}
+function budgetHint(){
+ const day=editing.day,inherit=editing.mode!=='date'?budgets[day]:null;
+ const own=editing.mode==='date'?budgets[day]:editing.sub?.budget;
+ $('budgetError').hidden=true;
+ $('budgetClear').hidden=own==null;
+ $('budgetClear').textContent=inherit!=null?'跟随日期预算':'清除预算';
+ $('amount').placeholder=inherit!=null?'留空跟随日期预算 '+money(inherit):'留空不限';
+ let cap;
+ try{cap=parseBudget()??inherit}catch{cap=undefined}
+ const hint=cap===undefined?'金额最多保留两位小数。':cap==null?'不限金额，出现新低时提醒。':
+    '仅在全程含税总价 ≤ '+money(cap)+' 且创历史新低时提醒。';
+ $('budgetHint').textContent=hint+' 超预算仍记录走势，保存时不推送。';
+}
+function fillBudget(value){
+ $('amount').value=value==null?'':String(value/100);
+ budgetHint();
+}
+function selectDay(day){
+ editing={mode:'date',day};
+ $('budgetDate').value=day;
+ const matching=subs.filter(s=>s.due&&s.q.start===day);
+ const own=matching.filter(s=>s.budget!=null).length;
+ $('budgetContext').textContent='适用当天入住的 '+(matching.length-own)+' 条现有订阅和以后新增的订阅。'+
+    (own?'另有 '+own+' 条使用单独预算。':'')+'每条订阅独立比较，不按晚均摊。';
+ for(const b of $('budgetDates').children)b.setAttribute('aria-pressed',b.dataset.day===day);
+ fillBudget(budgets[day]);
+}
+function editDate(day){
+ $('dateFields').hidden=false;$('budgetDate').disabled=false;
+ $('budgetTitle').textContent='按入住日期设置预算';
+ $('budgetSave').textContent='保存';
+ const days=[...new Set([...subs.filter(s=>s.due).map(s=>s.q.start),...Object.keys(budgets)])].filter(d=>d>=$('budgetDate').min).sort();
+ $('budgetDates').replaceChildren(...days.map(d=>{
+   const btn=create('button','',d.slice(5)+' · '+subs.filter(s=>s.due&&s.q.start===d).length+' 条');
+   btn.type='button';btn.dataset.day=d;btn.onclick=()=>selectDay(d);
+   return btn;
+ }));
+ selectDay(day>=$('budgetDate').min?day:days[0]||$('budgetDate').min);
+ $('budgetDialog').showModal();
+}
+$('byDate').onclick=()=>{
+ const selected=subs.find(s=>s.due&&group(s.q)===$('dates').value);
+ editDate(($('results').hidden?selected?.q.start:results?.q.start)||$('start').value);
+};
+$('budgetDate').onchange=()=>selectDay($('budgetDate').value);
+function editOne(h,q,sub){
+ editing={mode:sub?'edit':'add',day:q.start,sub,token:h.token};
+ $('dateFields').hidden=true;$('budgetDate').disabled=true;
+ $('budgetTitle').textContent=sub?'单独设置预算':'按预算订阅';
+ $('budgetContext').textContent=h.name+' · '+summary(q)+'。仅适用于这条订阅。'+
+    (budgets[q.start]!=null?'单独设置优先，留空跟随日期预算 '+money(budgets[q.start])+'。':'');
+ $('budgetSave').textContent=sub?'保存':'确认订阅';
+ fillBudget(sub?.budget);
+ $('budgetDialog').showModal();
+}
+$('amount').oninput=budgetHint;
+$('budgetBack').onclick=()=>$('budgetDialog').close();
+$('budgetClear').onclick=()=>{$('amount').value='';$('budgetForm').requestSubmit()};
+$('budgetForm').onsubmit=async e=>{
+ e.preventDefault();
+ if($('budgetSave').disabled)return;
+ const {mode,day,token,sub}=editing;
+ try{
+   const amount=parseBudget();
+   for(const el of $('budgetForm').elements)el.disabled=true;
+   if(mode==='add')await change('add',{token,amount});
+   else await change('budget',mode==='date'?{date:day,amount}:{id:sub.id,amount});
+   $('budgetDialog').close();
+   toast(mode==='add'?'已订阅 · 首次报价已记为基准':amount==null?(mode==='date'?'已清除日期预算':'已清除单独预算'):'预算已保存');
+ }catch(e){$('budgetError').textContent=e.message;$('budgetError').hidden=false}
+ finally{for(const el of $('budgetForm').elements)el.disabled=false;$('budgetDate').disabled=mode!=='date'}
+};
 function card(h,q,s){
  const el=create('article','panel card'),title=create('div','line');
  title.append(create('h2','',h.name));
@@ -287,11 +402,20 @@ function card(h,q,s){
      $('trend').scrollIntoView({behavior:'smooth',block:'center'});
    };tools.append(show);
  }
+ const existing=s||subs.find(x=>same(x,h,q));
+ if(!existing||existing.due){
+   const cap=existing?.budget??budgets[q.start];
+   const label=existing?(cap==null?'设置预算':(existing.budget==null?'日期预算 ':'单独预算 ')+money(cap)):'按预算订阅';
+   const edit=create('button','budgetBtn',label);
+   edit.onclick=()=>editOne(h,q,existing);
+   tools.append(edit);
+   if(!existing&&cap!=null)el.append(create('span','hint','默认跟随日期预算 '+money(cap)));
+ }
  el.append(tools);
  const end=create('div','rowend'),cost=create('div');
  const low=s?Math.min(...s.points.map(p=>p[1]??Infinity)):null;
  cost.append(create('div','price',money(h.price)),create('div','hint',s?'历史最低 '+money(low):'全程含税 · 税费 '+money(h.tax)));
- const exists=subs.some(x=>same(x,h,q));
+ const exists=!!existing;
  const btn=create('button',s?'stop':exists?'soft':'primary',s?(s.due?'取消订阅':'删除记录'):exists?'已订阅 ✓':'订阅降价');
  if(s){
    btn.onclick=()=>{

@@ -76,7 +76,7 @@ function hotelAPI(secret) {
         if(raw.length>4096)return error(413,'请求过长');
       }
       payload=JSON.parse(raw);
-      if(!['list','search','add','cancel'].includes(payload.op))throw Error();
+      if(!['list','search','add','cancel','budget'].includes(payload.op))throw Error();
     }catch{return error(400,'请求格式无效')}
     const search=payload.op==='search';
     if(search){

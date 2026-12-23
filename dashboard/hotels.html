@@ -84,6 +84,14 @@ dialog{max-width:min(400px,91vw);color:var(--ink)}dialog::backdrop{background:#0
 #budgetHint{background:#eff8f7;color:#275f61;padding:10px 12px;border-radius:8px}
 @media(max-width:500px){.bar{gap:13px}.bar #byDate{font-size:13px;padding:6px 8px}.bar button{font-size:14px}.budgetBtn{margin-left:0}#budgetDialog .tools button{font-size:13px}#budgetDialog .primary,#budgetDialog .soft{padding:8px 11px}}
 @media(max-width:370px){.bar{gap:9px}.bar button{font-size:13px}.bar span{margin-left:3px;min-width:17px;padding:1px 4px}.bar #byDate{padding:5px 6px;font-size:12px}}
+#stays{display:flex;gap:4px;overflow-x:auto;padding:4px;margin:-4px 0 16px;border:1px solid var(--rule);border-radius:13px;background:#e9eff3;scrollbar-width:thin}
+#stays button{flex:1 0 auto;min-width:128px;padding:8px 15px;border-radius:9px;color:#50697d;white-space:nowrap}
+#stays button[aria-pressed=true]{color:white;background:#087b78;box-shadow:0 2px 5px #00444122}
+#stays button:hover:not([aria-pressed=true]){background:#f8fbfc}
+#stays small{font-size:12px;font-weight:500;margin-left:12px}
+#stays button[aria-pressed=true] small{color:#d0f5ee}
+#occupancy{color:var(--sub);font-size:13px}
+@media(max-width:610px){#stays button{font-size:13px;padding:7px 9px}#stays small{display:block;margin:1px 0 0;font-size:11px}}
 </style>
 <body><main>
 <header>
@@ -135,6 +143,7 @@ dialog{max-width:min(400px,91vw);color:var(--ink)}dialog::backdrop{background:#0
 <button class="primary" id="search"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg>搜索酒店</button>
 </div></form>
 <div class="bar"><button id="myTab" aria-selected="true">我的订阅<span id="count">0</span></button><button id="resultTab" aria-selected="false">搜索结果</button><button id="byDate">日期预算</button></div>
+<div id="stays" role="group" aria-label="按入住和退房日期查看订阅" hidden></div>
 <div id="dateCaps" hidden></div>
 <div id="error" role="alert" class="error" hidden></div>
 <section id="watch">
@@ -143,7 +152,7 @@ dialog{max-width:min(400px,91vw);color:var(--ink)}dialog::backdrop{background:#0
 <h2>还没有订阅酒店</h2><p>搜索目的地或酒店，点击「订阅降价」开始记录价格。</p>
 </div>
 <div id="trend" class="panel" hidden>
-<div class="line"><h2>含税总价走势</h2><select id="dates" aria-label="对比住宿条件"></select></div>
+<div class="line"><h2>含税总价走势</h2><span id="occupancy" hidden></span><select id="dates" aria-label="对比入住人数"></select></div>
 <div class="legend" id="legend"></div>
 <div id="chart" tabindex="0" aria-label="触摸图表，或用左右键查看历史报价"><svg></svg><div id="tooltip" hidden></div></div>
 <div class="line hint"><span id="note"></span><span>北京时间</span></div>
@@ -186,7 +195,10 @@ const terms=q=>meals[q.meal]+(q.cancel?' · 免费取消':'');
 const summary=q=>when(q)+' · '+guests(q)+' · '+terms(q);
 const group=q=>JSON.stringify([q.start,q.end,q.adults,q.kids]);
 const same=(s,h,q)=>s.item.hotel===h.hotel&&group(s.q)===group(q)&&s.q.cancel===q.cancel&&s.q.meal===q.meal;
-const storage='hotel-admin-v1';
+const storage='hotel-admin-v1',stayStorage='hotel-stay-v1';
+const stayKey=q=>q.start+'/'+q.end;
+let stay='',stays=new Map();
+try{stay=sessionStorage.getItem(stayStorage)||''}catch{}
 let budgets={},editing=null;
 let key='',subs=[],results=null,page=1,jobs=0,toastTimer,pending=null,searching=false;
 const create=(tag,cls='',text='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el};
@@ -196,7 +208,7 @@ function toast(msg){
 }
 function fail(msg=''){$('error').textContent=msg;$('error').hidden=!msg}
 function lock(msg){
- key='';try{localStorage.removeItem(storage)}catch{}
+ key='';stay='';try{localStorage.removeItem(storage);sessionStorage.removeItem(stayStorage)}catch{}
  $('locked').hidden=false;$('workspace').hidden=$('logout').hidden=$('reload').hidden=true;
  $('lockText').textContent=msg;$('unlock').hidden=false;
 }
@@ -209,17 +221,20 @@ async function call(op,args={}){
  if(!r.ok||data.error)throw Error(data.error||'操作失败，请重试');
  return data;
 }
-function update(data){
+function showBudgets(){
+ const day=$('results').hidden?stays.get(stay)?.[0].q.start:results?.q.start;
+ const days=Object.keys(budgets).filter(d=>d>=$('budgetDate').min&&(!day||d===day)).sort();
+ $('dateCaps').hidden=!days.length;
+ $('dateCaps').replaceChildren(...days.map(d=>{
+   const btn=create('button','',d+' 入住 · 预算 '+money(budgets[d])+'　编辑');
+   btn.onclick=()=>editDate(d);
+   return btn;
+ }));
+}
+function update(data,addedStay){
  subs=data.items;
  budgets=data.dateBudgets||{};
  $('budgetDate').min=data.today;
- const days=Object.keys(budgets).filter(d=>d>=data.today).sort();
- $('dateCaps').hidden=!days.length;
- $('dateCaps').replaceChildren(...days.map(day=>{
-   const btn=create('button','',day+' 入住 · 预算 '+money(budgets[day])+'　编辑');
-   btn.onclick=()=>editDate(day);
-   return btn;
- }));
  $('count').textContent=subs.filter(s=>s.due).length;
  $('syncTime').textContent='更新于 '+dateStr(Date.now()/1000).slice(6);
  $('start').min=data.today;
@@ -229,7 +244,19 @@ function update(data){
    $('end').value=offsetDay($('start').value,1);
  }
  setEnd();
- watchList();renderResults();
+ const buckets=new Map();
+ for(const sub of subs){
+   const k=stayKey(sub.q);
+   if(!buckets.has(k))buckets.set(k,[]);
+   buckets.get(k).push(sub);
+ }
+ stays=new Map([...buckets].sort(([a],[b])=>a.localeCompare(b)));
+ const keys=[...stays.keys()];
+ const next=stays.has(addedStay)?addedStay:stays.has(stay)?stay:
+   keys.find(k=>k.slice(0,10)>=data.today)||keys.at(-1)||'';
+ renderStays();
+ chooseStay(next,!$('subscriptions').childElementCount||next!==stay);
+ renderResults();
 }
 async function refresh(){
  if(!key||jobs||$('dialog').open||$('budgetDialog').open)return;
@@ -268,7 +295,9 @@ $('reload').onclick=refresh;
 function tab(mine,scroll=true){
  $('watch').hidden=!mine;$('results').hidden=mine;
  $('myTab').setAttribute('aria-selected',mine);$('resultTab').setAttribute('aria-selected',!mine);
- if(mine){fail();draw()}
+ $('stays').hidden=!mine||!stay;
+ showBudgets();
+ if(mine){fail();revealStay();draw()}
  if(scroll&&document.querySelector('.bar').getBoundingClientRect().top>innerHeight*.53)
    document.querySelector('.bar').scrollIntoView({block:'start',behavior:'smooth'});
 }
@@ -434,7 +463,8 @@ function card(h,q,s){
 }
 async function change(op,body){
  jobs++;
- try{const data=await call(op,body);update(data)}finally{jobs--}
+ const addedStay=op==='add'&&results?stayKey(results.q):null;
+ try{const data=await call(op,body);update(data,addedStay)}finally{jobs--}
 }
 $('back').onclick=()=>$('dialog').close();
 $('confirm').onclick=async()=>{
@@ -444,6 +474,7 @@ $('confirm').onclick=async()=>{
  finally{$('confirm').disabled=false}
 };
 function renderResults(){
+ if(!$('results').hidden)showBudgets();
  $('searching').hidden=!searching;
  $('hits').replaceChildren();
  $('summary').hidden=searching;
@@ -455,12 +486,51 @@ function renderResults(){
  for(const h of hits)$('hits').append(card(h,q));
  $('prev').disabled=page<=1;$('next').disabled=!results.more;$('page').textContent='第 '+page+' 页';
 }
-function watchList(){
- $('empty').hidden=!!subs.length;$('trend').hidden=!subs.length;
- $('subscriptions').replaceChildren(...subs.map(s=>card(s.item,s.q,s)));
- const prev=$('dates').value,groups=new Map(subs.map(s=>[group(s.q),s.q]));
- $('dates').replaceChildren(...[...groups].map(([k,q])=>new Option(q.start.slice(5)+' → '+q.end.slice(5)+' · '+guests(q),k)));
+function renderStays(){
+ const bar=$('stays'),years=new Set([...stays.keys()].flatMap(k=>k.split('/').map(d=>d.slice(0,4))));
+ const label=d=>years.size>1?d.slice(2).replaceAll('-','.'):(+d.slice(5,7))+'.'+(+d.slice(8));
+ const buttons=new Map([...bar.children].map(btn=>[btn.dataset.stay,btn]));
+ const tabs=[];
+ for(const [k,list] of stays){
+   const {start,end}=list[0].q;
+   const nights=(Date.parse(end)-Date.parse(start))/86400000;
+   const detail=nights+' 晚 · '+list.length+' 条订阅'+(start<$('start').min?' · 已结束':'');
+   const btn=buttons.get(k)||create('button');
+   btn.dataset.stay=k;
+   btn.setAttribute('aria-label',start+' 入住，'+end+' 退房，'+detail);
+   btn.replaceChildren(create('span','',label(start)+' → '+label(end)),create('small','',detail));
+   btn.onclick=()=>chooseStay(k,true);
+   tabs.push(btn);
+ }
+ if(tabs.length!==buttons.size||tabs.some((b,i)=>bar.children[i]!==b))bar.replaceChildren(...tabs);
+}
+function revealStay(){
+ const bar=$('stays'),btn=bar.querySelector('[aria-pressed=true]');
+ if(!btn||bar.hidden)return;
+ const outer=bar.getBoundingClientRect(),inner=btn.getBoundingClientRect();
+ if(inner.left<outer.left)bar.scrollLeft+=inner.left-outer.left-5;
+ if(inner.right>outer.right)bar.scrollLeft+=inner.right-outer.right+5;
+}
+function chooseStay(k,sync){
+ if(k!==stay)hiddenLines.clear();
+ stay=k;
+ try{if(k)sessionStorage.setItem(stayStorage,k);else sessionStorage.removeItem(stayStorage)}catch{}
+ const list=stays.get(k)||[],q=list[0]?.q;
+ if(sync&&q&&q.start>=$('start').min){
+   $('start').value=q.start;$('end').value=q.end;setEnd();
+ }
+ $('stays').hidden=!k||$('watch').hidden;
+ for(const btn of $('stays').children)btn.setAttribute('aria-pressed',btn.dataset.stay===k);
+ if(sync)revealStay();
+ showBudgets();
+ $('empty').hidden=!!list.length;$('trend').hidden=!list.length;
+ $('subscriptions').replaceChildren(...list.map(s=>card(s.item,s.q,s)));
+ const prev=$('dates').value,groups=new Map(list.map(s=>[group(s.q),s.q]));
+ $('dates').replaceChildren(...[...groups].map(([id,item])=>new Option(guests(item),id)));
  if(groups.has(prev))$('dates').value=prev;
+ $('dates').hidden=groups.size<2;
+ $('occupancy').hidden=groups.size!==1;
+ $('occupancy').textContent=q?guests(q):'';
  draw();
 }
 const hiddenLines=new Set();
@@ -470,7 +540,7 @@ function draw(){
  const chart=$('chart'),svg=chart.querySelector('svg'),W=chart.clientWidth,H=chart.clientHeight;
  if(!W||!H||!subs.length)return;
  $('tooltip').hidden=true;coords=[];pointer=-1;
- const lines=subs.filter(s=>group(s.q)===$('dates').value);
+ const lines=(stays.get(stay)||[]).filter(s=>group(s.q)===$('dates').value);
  if(lines.every(s=>hiddenLines.has(s.id)))hiddenLines.clear();
  $('legend').replaceChildren();
  const active=[];

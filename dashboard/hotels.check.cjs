@@ -80,6 +80,57 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('ass
     await page.waitForFunction(n=>document.querySelectorAll('.stop').length===n,i);
   }
   await page.reload();await at('#empty').waitFor();
+  // Additional date ranges are synthetic. The browser never sends these changes to the server.
+  const start='2030-04-02',later='2030-05-12',t=1900000000;
+  function sub(id,start,end,adults=2){
+    return {id,due:t+1000,status:'ok',points:[[t,120000]],
+      q:{start,end,adults,kids:[],meal:'any',cancel:false,city:'示例城市'},
+      item:{hotel:id,name:'示例酒店 '+id,url:'https://www.trip.com/',price:120000}};
+  }
+  const sample={today:'2030-04-01',items:[sub('B',later,'2030-05-13'),sub('A',start,'2030-04-03')],
+    dateBudgets:{[start]:150000,[later]:190000}};
+  await page.route('**/hotel-api',r=>{
+    const req=r.request().postDataJSON();
+    if(req.op==='cancel')sample.items=sample.items.filter(s=>s.id!==req.id);
+    else if(req.op==='search')return r.fulfill({json:{q:req.query,t,more:false,hits:[{...sub('C').item,token:'sample',tax:1000,terms:[]}]}});
+    else if(req.op==='add')sample.items.unshift(sub('C',start,'2030-04-04'));
+    else assert.equal(req.op,'list');
+    return r.fulfill({json:sample});
+  });
+  await page.reload();await at('#stays').waitFor();
+  const active=at('#stays [aria-pressed=true]');
+  assert.equal(await at('#stays button').count(),2);
+  assert.equal(await active.getAttribute('data-stay'),start+'/2030-04-03');
+  await shoot('stays');
+  await page.setViewportSize({width:390,height:844});
+  await at('#stays button').last().click();
+  assert.equal(await at('#start').inputValue(),later);
+  assert.equal(await at('#end').inputValue(),'2030-05-13');
+  assert.equal(await at('#dateCaps button').count(),1);
+  assert((await at('#dateCaps').innerText()).includes('1,900.00'));
+  assert.deepEqual(await at('#subscriptions h2').allTextContents(),['示例酒店 B']);
+  assert.equal(await at('#legend button').count(),1);
+  assert((await at('#legend').innerText()).includes('示例酒店 B'));
+  await click('#byDate');assert.equal(await at('#budgetDate').inputValue(),later);
+  await click('#budgetBack');await page.reload();await active.waitFor();
+  assert.equal(await at('#start').inputValue(),later);
+  await at('#start').fill(start);await at('#end').fill('2030-04-04');
+  await click('#search');await click('#hits .rowend .primary');
+  await page.waitForFunction(()=>document.querySelector('#count').textContent==='3');
+  await click('#myTab');
+  assert.equal(await active.getAttribute('data-stay'),start+'/2030-04-04');
+  assert.deepEqual(await at('#subscriptions h2').allTextContents(),['示例酒店 C']);
+  assert((await at('#dateCaps').innerText()).includes('1,500.00'));
+  await click('.stop');await click('#confirm');
+  await page.waitForFunction(()=>document.querySelectorAll('#stays button').length===2);
+  assert.equal(await active.getAttribute('data-stay'),start+'/2030-04-03');
+  sample.items.push(sub('D',start,'2030-04-03',1));
+  await at('#end').fill('2030-04-06');await click('#reload');await at('#dates').waitFor();
+  assert.equal(await at('#end').inputValue(),'2030-04-06');
+  assert.equal(await at('#dates option').count(),2);
+  await at('#dates').selectOption({index:1});
+  assert((await at('#legend').innerText()).includes('示例酒店 D'));
+  assert.equal(await at('#subscriptions .card').count(),2);
   await click('#logout');await at('#unlock').waitFor();
   assert.deepEqual(errors,[]);
   console.log("hotel browser PASS");

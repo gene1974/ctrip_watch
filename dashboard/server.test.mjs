@@ -51,3 +51,16 @@ test('native amounts, dated ECB conversion, strict calendar isolation',()=>{
     {start:100,at:101,currency:'CNY',amount:1000,price:1000},{start:100,at:101,currency:'HKD',amount:1000},{start:100,at:101}
   ]);
 });
+
+import tripWeb from '../trip_web.cjs';
+test('Trip.com web requires matched dates, guests, currency, availability and a single tax-inclusive total',()=>{
+  const q={start:'2030-04-01',end:'2030-04-02',meal:'any',adults:2,kids:[],city:'示例'};
+  const card={href:'https://www.trip.com/hotels/detail/?cityId=58&hotelId=123&checkIn='+q.start+'&checkOut='+q.end+'&adult=2&children=0&curr=CNY&crn=1',
+    name:'示例酒店',lines:['CNY 900','Total (incl. taxes & fees): CNY 1,020','Check Availability']};
+  assert.equal(tripWeb.verify(card,q,'58').price,102000);
+  for(const change of [{adults:1},{start:q.end},{kids:[1]},{cancel:true},{meal:'two'}])
+    assert(!tripWeb.verify(card,{...q,...change},'58'));
+  for(const lines of [card.lines.slice(0,2),card.lines.slice(2),card.lines.concat(card.lines)])
+    assert(!tripWeb.verify({...card,lines},q,'58'));
+  assert(!tripWeb.verify({...card,href:card.href.replace('CNY','HKD')},q,'58'));
+});

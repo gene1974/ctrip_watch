@@ -29,7 +29,7 @@ hkg-bjs-*
 *.pem
 *.key
 .env*
-.venv/
+.venv
 *.pyc
 .DS_Store
 *.local.*

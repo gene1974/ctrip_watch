@@ -1,0 +1,8 @@
+[Unit]
+Description=Schedule dashboard flight subscriptions
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=5s
+Persistent=true
+[Install]
+WantedBy=timers.target

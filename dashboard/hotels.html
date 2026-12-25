@@ -416,7 +416,7 @@ function card(h,q,s){
    details.append(create('span','hint',summary(q)));
    el.append(details);
    let last=s.points.filter(p=>p[1]!=null).at(-1);
-   el.append(create('p','hint','最近报价 '+dateStr(last[0])+(s.due?' · 下次约 '+dateStr(s.due):'')+' · '+s.points.filter(p=>p[1]!=null).length+' 次'));
+   el.append(create('p','hint',(h.source==='web'?'Trip.com 网页 · ':'')+'最近报价 '+dateStr(last[0])+(s.due?' · 下次约 '+dateStr(s.due):'')+' · '+s.points.filter(p=>p[1]!=null).length+' 次'));
  }else{
    el.append(create('p','hint',[h.city,h.address].filter(Boolean).join(' · ')));
    if(h.stars)details.append(create('span','pill muted',h.stars+' 星 / 钻'));
@@ -443,7 +443,7 @@ function card(h,q,s){
  el.append(tools);
  const end=create('div','rowend'),cost=create('div');
  const low=s?Math.min(...s.points.map(p=>p[1]??Infinity)):null;
- cost.append(create('div','price',money(h.price)),create('div','hint',s?'历史最低 '+money(low):'全程含税 · 税费 '+money(h.tax)));
+ cost.append(create('div','price',money(h.price)),create('div','hint',s?'历史最低 '+money(low):h.tax==null?'全程含税 · Trip.com 网页':'全程含税 · 税费 '+money(h.tax)));
  const exists=!!existing;
  const btn=create('button',s?'stop':exists?'soft':'primary',s?(s.due?'取消订阅':'删除记录'):exists?'已订阅 ✓':'订阅降价');
  if(s){

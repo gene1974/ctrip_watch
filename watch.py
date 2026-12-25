@@ -17,7 +17,9 @@ from selectolax.lexbor import LexborHTMLParser
 ZONE = ZoneInfo("Asia/Shanghai")
 TOPIC = Path("topic")
 PORTS = {"BJS": {"PEK": "首都", "PKX": "大兴"}, "HKG": {"HKG": "香港"}}
-CITIES = {"BJS": "北京", "HKG": "香港"}
+CATALOG = json.loads(Path(__file__).with_name("cities.json").read_text())
+CITIES = {k: v for group in CATALOG.values() for k, v in group.items()}
+ZONES = {k: ZoneInfo(z) for z, group in CATALOG.items() for k in group}
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,14 @@ class Route:
     end: int
     directory: Path
     baseline: int | None = None
+
+    @property
+    def domestic(self):
+        return ZONES[self.src] == ZONES[self.dst] == ZONE
+
+    def ended(self, now):
+        local = now.astimezone(ZONES[self.src])
+        return local.date() > self.day or (local.date() == self.day and local.hour >= self.end)
 
     @property
     def cathay_default(self):
@@ -86,10 +96,27 @@ def excluded_leg(leg):
             or (leg.get("sharedFlightNo") or "").startswith("UO"))
 
 
+def airport(port, city):
+    code = port["code"]
+    if city in PORTS:
+        name = PORTS[city].get(code)
+    else:
+        if port.get("cityCode") != city or not re.fullmatch("[A-Z]{3}", code):
+            return None
+        name = port.get("name") or code
+        if not re.fullmatch(r"[\w ·-]{1,18}", name):
+            name = code
+    terminal = port.get("terminal") or ""
+    if name and re.fullmatch("[A-Z0-9]{0,5}", terminal):
+        return name + terminal
+
+
 def offers(data, now, route=OUTBOUND):
     expected = (route.src, route.dst, route.day.isoformat(), 1)
     if (data["dcode"], data["acode"], data["ddate"], data["triptype"]) != expected or data.get("errorMsg"):
         raise ValueError("wrong itinerary or page error")
+    if route.domestic and str(data.get("routeType")) != "1":
+        raise ValueError("not a domestic result")
     out = []
     for row in data["flights"]:
         legs = row["flightItem"]["flights"]
@@ -98,16 +125,18 @@ def offers(data, now, route=OUTBOUND):
         leg = legs[0]
         if excluded_leg(leg):
             continue
-        src, dst = leg["dport"]["code"], leg["aport"]["code"]
-        if leg["stops"] != [] or src not in PORTS[route.src] or dst not in PORTS[route.dst]:
+        src, dst = airport(leg["dport"], route.src), airport(leg["aport"], route.dst)
+        if leg["stops"] != [] or not src or not dst:
             continue
-        dep, arr = [datetime.fromisoformat(leg[key]).replace(tzinfo=ZONE) for key in ("dtime", "atime")]
-        if not (now < dep < arr < dep + timedelta(days=1) and dep.date() == route.day
+        dep = datetime.fromisoformat(leg["dtime"]).replace(tzinfo=ZONES[route.src])
+        arr = datetime.fromisoformat(leg["atime"]).replace(tzinfo=ZONES[route.dst])
+        elapsed = arr.timestamp() - dep.timestamp()
+        if not (now < dep and 0 < elapsed < 86400 and dep.date() == route.day
                 and route.start <= dep.hour < route.end):
             continue
         policy = row["policy"]
         price = policy["price"]
-        if not (policy["isContainsTax"] is True and policy["currency"] == "CNY"
+        if not (policy["isContainsTax"] is (not route.domestic) and policy["currency"] == "CNY"
                 and policy["departDate"] == route.day.isoformat() and not policy["returnDate"]
                 and policy["className"] == row["displayClass"] == "经济舱"
                 and policy["specialChannelPrice"] is False and not policy.get("policy")
@@ -116,13 +145,18 @@ def offers(data, now, route=OUTBOUND):
         if not re.fullmatch(r"[A-Z0-9]{2}\d{2,5}", leg["flightNo"]):
             continue
         out.append(dict(price=price, flight=leg["flightNo"], airline=leg["airline"]["name"],
-                        origin=PORTS[route.src][src] + (leg["dport"]["terminal"] or ""),
-                        destination=PORTS[route.dst][dst] + (leg["aport"]["terminal"] or ""),
-                        next_day=arr.date() != dep.date(),
+                        origin=src,
+                        destination=dst,
+                        next_day=arr.date() > dep.date(),
+                        **({"previous_day": True} if arr.date() < dep.date() else {}),
                         depart=dep.strftime("%H:%M"), arrive=arr.strftime("%H:%M")))
     if not out:
         raise ValueError("no verified flights")
-    return sorted(out, key=lambda f: (f["price"], f["next_day"], f["arrive"]))
+    # The mobile site can repeat a flight with different offers. Keep its best eligible fare.
+    unique = {}
+    for q in sorted(out, key=lambda f: (f["price"], f["next_day"], f["arrive"])):
+        unique.setdefault(q["flight"], q)
+    return list(unique.values())
 
 
 def parse(html, now, route=OUTBOUND):
@@ -205,6 +239,8 @@ def format_alert(route, quote, previous_low, now, *, cx_previous=None, route_bes
         body += (f"本次航线最低：¥{route_best}，国泰高 ¥{gap}。\n" if gap
                  else "本次国泰也是航线最低价。\n")
     body += f"采集时间：{now:%m-%d %H:%M} 携程手机版"
+    if route.domestic:
+        body += " · 票面价，未含税费"
     return title, body
 
 
@@ -239,6 +275,17 @@ def process(state, now, results, send, route=OUTBOUND):
             state.update(cx_low=quote["price"], last_cx_push=now.isoformat())
     if errors:
         raise errors[0]
+
+
+def record(route, state, now, results):
+    state.pop("error", None)
+    with (route.directory / "history.jsonl").open("a") as log:
+        log.write(json.dumps(dict(time=now.isoformat(), source=page_url(now, route), quotes=results),
+                             ensure_ascii=False) + "\n")
+    try:
+        process(state, now, results, partial(notify, route=route), route)
+    finally:
+        save(state, route.directory / "state.json")
 
 
 def main():
@@ -276,15 +323,7 @@ def main():
             state["error"] = type(exc).__name__
             save(state, path)
             raise
-        state.pop("error", None)
-        with (route.directory / "history.jsonl").open("a") as log:
-            log.write(json.dumps(dict(time=now.isoformat(), source=page_url(now, route), quotes=results),
-                                 ensure_ascii=False) + "\n")
-        print(now.isoformat(), len(results), "flights", results[0], flush=True)
-        try:
-            process(state, now, results, partial(notify, route=route), route)
-        finally:
-            save(state, path)
+        record(route, state, now, results)
 
 
 if __name__ == "__main__":

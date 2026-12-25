@@ -1,0 +1,17 @@
+{
+ "Asia/Shanghai":{"BJS":"北京","SHA":"上海","CAN":"广州","SZX":"深圳","CTU":"成都","CKG":"重庆","HGH":"杭州","NKG":"南京","WUH":"武汉","SIA":"西安","KMG":"昆明","XMN":"厦门","TAO":"青岛","TSN":"天津","TNA":"济南","FOC":"福州","DLC":"大连","CSX":"长沙","CGO":"郑州","SYX":"三亚","HAK":"海口","HRB":"哈尔滨","SHE":"沈阳","NGB":"宁波","WUX":"无锡","HFE":"合肥","KWE":"贵阳","URC":"乌鲁木齐","NNG":"南宁","CGQ":"长春","WNZ":"温州","LJG":"丽江","LXA":"拉萨","SJW":"石家庄","TYN":"太原","KHN":"南昌","ZUH":"珠海","KWL":"桂林","LHW":"兰州","SWA":"揭阳","DYG":"张家界","DLU":"大理","HET":"呼和浩特","XNN":"西宁","INC":"银川"},
+ "Asia/Hong_Kong":{"HKG":"香港"},"Asia/Macau":{"MFM":"澳门"},"Asia/Taipei":{"TPE":"台北","KHH":"高雄"},
+ "Asia/Tokyo":{"TYO":"东京","OSA":"大阪","NGO":"名古屋","SPK":"札幌","FUK":"福冈","OKA":"冲绳"},
+ "Asia/Seoul":{"SEL":"首尔","PUS":"釜山","CJU":"济州岛"},
+ "Asia/Singapore":{"SIN":"新加坡"},"Asia/Kuala_Lumpur":{"KUL":"吉隆坡","BKI":"亚庇","PEN":"槟城"},
+ "Asia/Bangkok":{"BKK":"曼谷","HKT":"普吉岛","CNX":"清迈"},"Asia/Manila":{"MNL":"马尼拉","CEB":"宿务"},
+ "Asia/Ho_Chi_Minh":{"SGN":"胡志明市","HAN":"河内","DAD":"岘港"},"Asia/Makassar":{"DPS":"巴厘岛"},"Asia/Jakarta":{"JKT":"雅加达"},
+ "Asia/Dubai":{"DXB":"迪拜","AUH":"阿布扎比"},"Asia/Qatar":{"DOH":"多哈"},"Asia/Kolkata":{"DEL":"新德里","BOM":"孟买"},
+ "Europe/London":{"LON":"伦敦","MAN":"曼彻斯特","EDI":"爱丁堡"},"Europe/Paris":{"PAR":"巴黎","NCE":"尼斯"},
+ "Europe/Berlin":{"FRA":"法兰克福","BER":"柏林","MUC":"慕尼黑"},"Europe/Zurich":{"ZRH":"苏黎世","GVA":"日内瓦"},
+ "Europe/Amsterdam":{"AMS":"阿姆斯特丹"},"Europe/Rome":{"ROM":"罗马","MIL":"米兰"},"Europe/Madrid":{"MAD":"马德里","BCN":"巴塞罗那"},
+ "Europe/Vienna":{"VIE":"维也纳"},"Europe/Moscow":{"MOW":"莫斯科"},"Europe/Istanbul":{"IST":"伊斯坦布尔"},"Europe/Helsinki":{"HEL":"赫尔辛基"},
+ "America/New_York":{"NYC":"纽约","BOS":"波士顿","WAS":"华盛顿"},"America/Los_Angeles":{"LAX":"洛杉矶","SFO":"旧金山","SEA":"西雅图"},
+ "America/Chicago":{"CHI":"芝加哥","DFW":"达拉斯"},"America/Vancouver":{"YVR":"温哥华"},"America/Toronto":{"YTO":"多伦多","YMQ":"蒙特利尔"},
+ "Australia/Sydney":{"SYD":"悉尼","MEL":"墨尔本"},"Australia/Brisbane":{"BNE":"布里斯班"},"Australia/Perth":{"PER":"珀斯"},"Pacific/Auckland":{"AKL":"奥克兰"}
+}

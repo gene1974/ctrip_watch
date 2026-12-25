@@ -1,6 +1,6 @@
 # 机票与酒店价格看板
 
-通过携程手机版查询北京与香港之间的直飞经济舱含税价，在 Ubuntu 上用 systemd 定时运行。支持两个方向、国泰单独比价、ntfy 通知和只读趋势看板。报价以预订页为准。
+通过携程手机版查询单程直飞经济舱，在 Ubuntu 上用 systemd 定时运行。提供多航线订阅、国泰单独比价、ntfy 通知和价格走势。报价以预订页为准。以下是两条内置航线。
 
 | 行程 | 起飞时段 | 采集周期 |
 | --- | --- | --- |
@@ -58,11 +58,26 @@ journalctl --user -u ctrip-bjs-hkg.service -n 20 --no-pager
 systemctl --user disable --now ctrip-bjs-hkg.timer
 ```
 
-## 机票看板（只读）
+## 机票看板与航线订阅
+
+点击「＋ 航线」，选择出发城市、到达城市、日期、起飞时段和查价间隔。城市可输入中文名或三字码，时段按出发地当地时间选择。管理操作和酒店页共用管理密钥。首次使用可以粘贴酒店管理链接，或先在同一浏览器解锁酒店页。管理链接持有人可以操作机票和酒店两类订阅。要移除本机授权，请在酒店页点击「锁定」。
+
+订阅前向携程核实匹配的直飞航班。内地航线单独按未含税的票面价记录，其他航线要求携程明确标为含税。首次有效报价只用于建立基准。香港出发或到达时，另查国泰官网日历作为参考。跨时区航线的起降时间均为机场当地时间，采集时间为北京时间。
+
+新增航线由独立的定时器每分钟检查一次到期队列。可选间隔为 1、3、6、12、24 小时，随机前后浮动 10 分钟。相同方向可以订阅不同日期或起飞时段。每条订阅有独立的基准和历史。取消会停止监控并从看板移除，服务器保留历史。两条内置任务仍由原来的 timer 管理。
+
+```sh
+install -m 600 flight-subscriptions.service flight-subscriptions.timer ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now flight-subscriptions.timer
+systemctl --user restart flight-board.service
+```
+
+服务端使用项目的 `.venv/bin/python` 和 `cities.json`。城市表以 IANA 时区分组。订阅列表与采集数据存储在 `private/flights/`，官网参考价保存在 `private/cathay/`。
 
 首次执行 `node dashboard/server.mjs --init` 生成独立的看板访问密钥和酒店管理密钥，已有文件不会被覆盖。安装用户服务 `dashboard/flight-board.service` 后启动，或直接运行 `node dashboard/server.mjs`。服务只监听回环地址的 18763 端口。访问路径由斜线、`.view-key` 内容及尾部斜线组成，持链接者可以读取看板，请勿公开。
 
-看板每分钟刷新本地数据。默认展示携程全航线最低价、携程国泰最低价和国泰官网全天起价，价差只计算同一次携程采集的两项。缺失的国泰报价留空，相邻有效记录间隔超出 90 分钟或 13 小时则对应航线断线。可筛选单个航司和航班，或导出当前航线完整历史。可通过以下命令生成包含票价数据的离线快照。
+看板每分钟刷新本地数据。香港航线默认展示携程全航线最低价、携程国泰最低价和国泰官网全天起价，价差只计算同一次携程采集的两项。缺失的国泰报价留空，相邻有效记录间隔超出设定周期加 30 分钟时断线。可筛选单个航司和航班，或导出当前航线完整历史。可通过以下命令生成包含票价数据的离线快照。
 
 ```sh
 umask 077
@@ -77,9 +92,9 @@ node dashboard/server.mjs --snapshot > snapshot.html
 
 ## Trip.com 酒店订阅
 
-酒店模块通过 [Trip.com 官方 MCP 接口](https://github.com/Trip-com-Group/trip-deals-plugin) 搜索含税参考价。仅提交城市、酒店名或地标、日期、人数、儿童年龄、筛选条件和地区币种，使用独立的匿名会话。机票数据源保持不变。搜索和查价不执行预订或付款。
+酒店模块优先通过 [Trip.com 官方 MCP 接口](https://github.com/Trip-com-Group/trip-deals-plugin) 搜索。接口暂停或查询失败时自动使用 Trip.com 公开网页，一小时后可再次尝试接口。浏览器使用匿名会话，无需登录，不执行预订或付款。只接受同时匹配城市、入住与退房日期、房间数、人数和币种的可订含税总价，复查时按酒店编号匹配。网页可能只显示整数金额，无法核实餐食或取消条件的房型将跳过。服务恢复后可用 `/usr/bin/python3 -I hotels.py --recover` 立即复查失败或缺报的订阅，原预算和新低提醒仍然有效。
 
-在 Ubuntu 上使用系统 Python 3.10 或更高版本，酒店模块只依赖标准库。升级旧看板时执行以下命令。确认 Nginx 的 HTTPS 站点与模板一致，允许 POST 并留出 42 秒代理超时。只有专属路径下的 hotel-api 接受 POST，必须同时验证酒店管理密钥。
+在 Ubuntu 上使用系统 Python 3.10 或更高版本，酒店模块的 Python 部分只依赖标准库，网页查询还需要 Node.js、Google Chrome、Xvfb、xauth 和 npm ci 安装的依赖。升级旧看板时执行以下命令。确认 Nginx 的 HTTPS 站点与模板一致，允许 POST 并留出 42 秒代理超时。只有专属路径下的 hotel-api 和 flight-api 接受 POST，必须同时验证酒店管理密钥。
 
 ```sh
 umask 077
@@ -110,7 +125,7 @@ journalctl --user -u trip-hotels.service -n 15 --no-pager
 .venv/bin/python -m pytest -q test_hotels.py
 ```
 
-浏览器集成测试 `dashboard/hotels.check.cjs` 会添加并取消测试订阅，仅在不含 topic、使用独立数据库和临时密钥的副本中运行。通过 BOARD_PORT 和 BOARD_TEST_PORT 为服务和测试指定相同的备用回环端口。
+浏览器集成测试 `dashboard/hotels.check.cjs` 和 `dashboard/flights.check.cjs` 会添加并取消测试订阅，仅在不含 topic、使用独立数据库和临时密钥的副本中运行。通过 BOARD_PORT 和 BOARD_TEST_PORT 为服务和测试指定相同的备用回环端口。
 
 ## 验证与版本管理
 

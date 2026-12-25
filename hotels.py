@@ -1,10 +1,11 @@
-"""Trip.com hotel search and alert worker. Uses only the Python standard library."""
+"""Trip.com hotel alerts using MCP with a browser fallback for public search."""
 import fcntl
 import json
 import os
 import re
 import secrets
 import sqlite3
+import subprocess
 import sys
 import time
 from datetime import date, datetime
@@ -73,7 +74,7 @@ def rpc(method, params, session=None, seq=1):
         return r.headers.get("MCP-Session-Id"), message["result"]
 
 
-def trip(q, page=1):
+def mcp_search(q, page=1):
     session, server = rpc("initialize", dict(protocolVersion=VERSION, capabilities={},
                                              clientInfo={"name": "hotel-watch", "version": "1.0"}))
     if not session or server["protocolVersion"] != VERSION:
@@ -96,6 +97,30 @@ def trip(q, page=1):
     if response["code"] != "SUCCESS" or response.get("warnings"):
         raise ValueError("Trip.com could not confirm the search")
     return response["data"]
+
+
+def trip(q, page=1):
+    # Back off while the Trip.com MCP server reports its tools unavailable.
+    outage = DATA / "mcp-down"
+    try:
+        last_error = outage.stat().st_mtime
+    except FileNotFoundError:
+        last_error = 0
+    if time.time() - last_error > 3600:
+        try:
+            result = mcp_search(q, page)
+            outage.unlink(missing_ok=True)
+            return result
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print("Trip MCP unavailable", type(exc).__name__, flush=True, file=sys.stderr)
+            outage.touch()
+    result = subprocess.run(["xvfb-run", "-a", "timeout", "29s", "node", "trip_web.cjs"], cwd=ROOT,
+                            input=json.dumps(dict(q=q, page=page)), text=True,
+                            stdout=subprocess.PIPE, check=True, timeout=32)
+    data = json.loads(result.stdout.rsplit("TRIP_WEB=", 1)[-1])
+    if not isinstance(data.get("web"), list):
+        raise ValueError("no verified search results")
+    return data
 
 
 def cents(x):
@@ -141,6 +166,8 @@ def offer(h, q):
 
 
 def offers(data, q):
+    if "web" in data:
+        return data["web"]
     result = {}
     for h in data["hotels"]:
         try:
@@ -236,7 +263,7 @@ def api(db, req):
                 token = secrets.token_hex(16)
                 db.execute("INSERT INTO candidates VALUES(?,?,?,?)", (token, t, json.dumps(q), json.dumps(h)))
                 h["token"] = token
-        more = page*20 < (data["pagination"].get("totalCount") or 0)
+        more = data["more"] if "web" in data else page*20 < (data["pagination"].get("totalCount") or 0)
         return dict(hits=hits, more=more, q=q, t=t)
     if op not in ("add", "cancel", "budget"):
         raise InputError("无效操作")
@@ -302,7 +329,7 @@ def notify(q, h, low, t):
             raise ValueError("No push receipt")
 
 
-def check(db, row, send=notify):
+def check(db, row, send=notify, recover=False):
     q, old = json.loads(row["query"]), json.loads(row["current"])
     if q["start"] < today():
         expire(db)
@@ -310,13 +337,19 @@ def check(db, row, send=notify):
     lookup = dict(q, keyword=old["name"], kind="HOTEL")
     h, status = None, "missing"
     try:
-        data = trip(lookup)
-        h = next((x for x in offers(data, lookup) if x["hotel"] == row["hotel"]), None)
+        try:
+            data = trip(lookup)
+            h = next((x for x in offers(data, lookup) if x["hotel"] == row["hotel"]), None)
+        except (subprocess.SubprocessError, ValueError, OSError):
+            if lookup == q:
+                raise
         if h is None and lookup != q:
             # Some localized listing names are not recognized by the hotel-name search.
             time.sleep(2)
             h = next((x for x in offers(trip(q), q) if x["hotel"] == row["hotel"]), None)
         if h:
+            if h.get("source") == "web":
+                h["name"] = old["name"]
             status = "ok"
     except Exception as e:
         status = "error"
@@ -325,7 +358,10 @@ def check(db, row, send=notify):
     with db:
         # Re-check after network I/O so cancelling an in-flight lookup cannot recreate a subscription.
         db.execute("BEGIN IMMEDIATE")
-        live = db.execute("SELECT * FROM subscriptions WHERE id=? AND due<=?", (row["id"], t)).fetchone()
+        live = db.execute("SELECT * FROM subscriptions WHERE id=? AND due=?",
+                          (row["id"], row["due"])).fetchone()
+        if live and live["due"] > t and not (recover and live["status"] in ("error", "missing")):
+            return
         if not live or q["start"] < today():
             return
         low = live["low"]
@@ -350,15 +386,23 @@ def check(db, row, send=notify):
 def main():
     os.umask(0o077)
     db = database()
-    if sys.argv[1:] == ["--poll"]:
+    if sys.argv[1:] in (["--poll"], ["--recover"]):
+        recover = sys.argv[1:] == ["--recover"]
         with (DATA/"hotels.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                if recover:
+                    raise
+                return  # another poll or a recovery is already processing the queue
             expire(db)
             rows = db.execute("SELECT * FROM subscriptions WHERE due<=? ORDER BY due LIMIT ?", (int(time.time()), BATCH_SIZE)).fetchall()
+            if recover:
+                rows = db.execute("SELECT * FROM subscriptions WHERE status IN ('error','missing') AND due IS NOT NULL ORDER BY due").fetchall()
             for i, row in enumerate(rows):
                 if i:
                     time.sleep(2)
-                check(db, row)
+                check(db, row, recover=recover)
     elif sys.argv[1:] == ["--api"]:
         try:
             print(json.dumps(api(db, json.load(sys.stdin))))

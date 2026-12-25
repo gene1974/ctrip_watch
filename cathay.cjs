@@ -1,4 +1,3 @@
-const { chromium } = require('playwright-core');
 const home = 'https://www.cathaypacific.com/cx/en_HK.html';
 const booking = 'https://www.cathaypacific.com/cx/en_HK/book-a-trip.handler.html';
 
@@ -63,7 +62,8 @@ function itinerary(id, config) {
   if(!codes.includes('HKG'))return null;
   const date=config[id]?.date;
   if(!/^\d{4}-\d\d-\d\d$/.test(date)||new Date(date).toISOString().slice(0,10)!==date)throw Error('date');
-  const [from,to]=codes.map(c=>c==='BJS'?'PEK':c);
+  const primary={BJS:'PEK',SHA:'PVG',CTU:'TFU',TYO:'NRT',OSA:'KIX',SEL:'ICN',LON:'LHR',NYC:'JFK',PAR:'CDG',ROM:'FCO',MIL:'MXP',SPK:'CTS',JKT:'CGK',MOW:'SVO',CHI:'ORD',YTO:'YYZ',YMQ:'YUL',WAS:'IAD',SIA:'XIY'};
+  const [from,to]=codes.map(c=>primary[c]||c);
   return {from,to,date};
 }
 
@@ -78,8 +78,13 @@ function convert(xml,currency,amount,now=Date.now()){
 }
 
 async function main(){
+  const {chromium}=require('playwright-core');
   process.umask(0o077);
-  const id=process.argv[2], trip=itinerary(id,JSON.parse(fs.readFileSync('routes.local.json','utf8')));
+  const id=process.argv[2],dynamic=/^[a-f0-9]{20}$/.test(id);
+  const config=JSON.parse(fs.readFileSync(dynamic?'private/flights/active.json':'routes.local.json','utf8'));
+  if(!Object.hasOwn(config,id))return;
+  const code=dynamic?(config[id].src+'-'+config[id].dst).toLowerCase():id;
+  const trip=itinerary(code,{[code]:config[id]});
   if(!trip||trip.date<new Date(Date.now()+28800000).toISOString().slice(0,10))return;
   const {from,to,date}=trip, start=Date.now();
   const file='private/cathay/'+id+'-'+date+'.jsonl';

@@ -174,3 +174,19 @@ def test_budget_validation_and_atomic_add(setup, monkeypatch):
     assert h.board(db)["items"][0]["budget"] == 85055
     h.api(db, dict(op="cancel", id=sub["id"]))
     assert not db.execute("SELECT * FROM budgets").fetchall()
+
+
+def test_mcp_outage_recovery(setup, monkeypatch):
+    db, q = setup
+    web = Mock(return_value=Mock(stdout='TRIP_WEB={"web":[],"more":false}'))
+    mcp = Mock(side_effect=ValueError("unavailable"))
+    monkeypatch.setattr(h, "mcp_search", mcp)
+    monkeypatch.setattr(h.subprocess, "run", web)
+    assert h.trip(q)["web"] == []
+    h.trip(q)
+    assert web.call_count == 2 and mcp.call_count == 1
+    h.os.utime(h.DATA/"mcp-down", (1, 1))
+    mcp.side_effect = None
+    mcp.return_value = {"hotels": []}
+    assert h.trip(q) == mcp.return_value
+    assert not (h.DATA/"mcp-down").exists()

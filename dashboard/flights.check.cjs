@@ -23,7 +23,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
     assert.equal((await p.request.get(url+'private/flights/active.json')).status(),404);
     await p.goto(url);
     await at('.rank').first().waitFor();
-    for(const [src,dst,hk] of [['上海','HKG',true],['BJS','上海',false]]){
+    assert.equal(await at('#cities option[value="西安 XIY"]').count(),1);
+    for(const [src,dst,hk,pair] of [['上海','HKG',true,'sha-hkg'],['BJS','上海',false,'bjs-sha'],['深圳 SZX','西安 XIY',false,'szx-xiy']]){
       await click('#addFlight');
       await at('#src').fill(src);await at('#dst').fill(dst);
       await at('#flyDay').fill(date);await at('#cadenceHours').selectOption('3');
@@ -38,7 +39,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
       assert.equal(await at('#fareKind').isHidden(),hk);
       assert.equal(await at('#compare').isVisible(),hk);
       assert((await at('#cadence').innerText()).includes('3 小时'));
-      assert((await at('.book').getAttribute('href')).includes(hk?'sha-hkg':'bjs-sha'));
+      assert((await at('.book').getAttribute('href')).includes(pair));
       const d=await (await p.request.get(url+'routes.json')).json(),id=p.url().split('#')[1];
       assert.equal(d.routes[id].rows.length,1);
       assert.equal(d.extra[id].cadence,3);

@@ -62,7 +62,7 @@ function itinerary(id, config) {
   if(!codes.includes('HKG'))return null;
   const date=config[id]?.date;
   if(!/^\d{4}-\d\d-\d\d$/.test(date)||new Date(date).toISOString().slice(0,10)!==date)throw Error('date');
-  const primary={BJS:'PEK',SHA:'PVG',CTU:'TFU',TYO:'NRT',OSA:'KIX',SEL:'ICN',LON:'LHR',NYC:'JFK',PAR:'CDG',ROM:'FCO',MIL:'MXP',SPK:'CTS',JKT:'CGK',MOW:'SVO',CHI:'ORD',YTO:'YYZ',YMQ:'YUL',WAS:'IAD',SIA:'XIY'};
+  const primary={BJS:'PEK',SHA:'PVG',CTU:'TFU',TYO:'NRT',OSA:'KIX',SEL:'ICN',LON:'LHR',NYC:'JFK',PAR:'CDG',ROM:'FCO',MIL:'MXP',SPK:'CTS',JKT:'CGK',MOW:'SVO',CHI:'ORD',YTO:'YYZ',YMQ:'YUL',WAS:'IAD'};
   const [from,to]=codes.map(c=>primary[c]||c);
   return {from,to,date};
 }

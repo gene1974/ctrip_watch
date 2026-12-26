@@ -88,22 +88,38 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('ass
       item:{hotel:id,name:'示例酒店 '+id,url:'https://www.trip.com/',price:120000}};
   }
   const sample={today:'2030-04-01',items:[sub('B',later,'2030-05-13'),sub('A',start,'2030-04-03')],
-    dateBudgets:{[start]:150000,[later]:190000}};
+    dateBudgets:{[start]:150000}};
+  let reads=0;
   await page.route('**/hotel-api',r=>{
     const req=r.request().postDataJSON();
     if(req.op==='cancel')sample.items=sample.items.filter(s=>s.id!==req.id);
     else if(req.op==='search')return r.fulfill({json:{q:req.query,t,more:false,hits:[{...sub('C').item,token:'sample',tax:1000,terms:[]}]}});
     else if(req.op==='add')sample.items.unshift(sub('C',start,'2030-04-04'));
-    else assert.equal(req.op,'list');
+    else if(req.op==='budget'){
+      if(req.amount==null)delete sample.dateBudgets[req.date];
+      else sample.dateBudgets[req.date]=req.amount;
+    }else{assert.equal(req.op,'list');reads++}
     return r.fulfill({json:sample});
   });
   await page.reload();await at('#stays').waitFor();
   const active=at('#stays [aria-pressed=true]');
   assert.equal(await at('#stays button').count(),2);
   assert.equal(await active.getAttribute('data-stay'),start+'/2030-04-03');
+  assert.equal(reads,1);
+  const caps=at('#stays .cap');
+  assert.deepEqual(await caps.allTextContents(),['预算 ¥1,500','预算 不限']);
   await shoot('stays');
   await page.setViewportSize({width:390,height:844});
-  await at('#stays button').last().click();
+  const first=at('#stays button').first(),second=at('#stays button').last();
+  await page.evaluate(()=>{window.firstCard=document.querySelector('#subscriptions .card')});
+  sample.dateBudgets[later]=190000;
+  await second.click();
+  await page.waitForFunction(()=>document.querySelector('#stays [aria-pressed=true] .cap').textContent==='预算 ¥1,900');
+  assert.equal(reads,2);
+  await first.click();
+  assert(await page.evaluate(()=>window.firstCard===document.querySelector('#subscriptions .card')));
+  await second.click();
+  assert.equal(reads,2);
   assert.equal(await at('#start').inputValue(),later);
   assert.equal(await at('#end').inputValue(),'2030-05-13');
   assert.equal(await at('#dateCaps button').count(),1);
@@ -112,7 +128,18 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('ass
   assert.equal(await at('#legend button').count(),1);
   assert((await at('#legend').innerText()).includes('示例酒店 B'));
   await click('#byDate');assert.equal(await at('#budgetDate').inputValue(),later);
-  await click('#budgetBack');await page.reload();await active.waitFor();
+  await at('#amount').fill('1234.56');await click('#budgetSave');
+  await at('#budgetDialog').waitFor({state:'hidden'});
+  assert.deepEqual(await caps.allTextContents(),['预算 ¥1,500','预算 ¥1,234.56']);
+  await click('#byDate');await click('#budgetClear');
+  await at('#budgetDialog').waitFor({state:'hidden'});
+  assert.deepEqual(await caps.allTextContents(),['预算 ¥1,500','预算 不限']);
+  await first.click();await second.click();
+  assert.equal(reads,2);
+  await click('#reload');await page.waitForFunction(()=>jobs===0);
+  assert.equal(reads,3);
+  await page.reload();await active.waitFor();
+  assert.equal(reads,4);
   assert.equal(await at('#start').inputValue(),later);
   await at('#start').fill(start);await at('#end').fill('2030-04-04');
   await click('#search');await click('#hits .rowend .primary');
@@ -131,6 +158,8 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('ass
   await at('#dates').selectOption({index:1});
   assert((await at('#legend').innerText()).includes('示例酒店 D'));
   assert.equal(await at('#subscriptions .card').count(),2);
+  await second.click();await first.click();
+  assert((await at('#legend').innerText()).includes('示例酒店 D'));
   await click('#logout');await at('#unlock').waitFor();
   assert.deepEqual(errors,[]);
   console.log("hotel browser PASS");

@@ -64,6 +64,18 @@ def test_reject_and_recheck(monitor):
     assert not json.loads(f.INDEX.read_text())
 
 
+def test_xian_mobile_code(monitor):
+    req, now = monitor
+    assert w.CITIES["XIY"] == "西安" and "SIA" not in w.CITIES
+    for src, dst in [("SZX", "SIA"), ("SIA", "SZX"), ("SZX", "XIY")]:
+        route, _ = f.parse_request(dict(req, src=src, dst=dst), now)
+        pair = "SZX-XIY" if src == "SZX" else "XIY-SZX"
+        assert route.domestic and pair in w.page_url(now, route)
+        assert pair.lower() in route.booking_url
+    with pytest.raises(f.Invalid):
+        f.parse_request(dict(req, src="SIA", dst="XIY"), now)
+
+
 def test_price_basis_and_airport(monitor):
     req, now = monitor
     route, _ = f.parse_request(dict(req, dst="SHA"), now)

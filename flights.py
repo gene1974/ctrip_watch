@@ -29,7 +29,8 @@ def registry():
 
 
 def parse_request(req, now):
-    src, dst = req.get("src"), req.get("dst")
+    # Older dashboard pages sent SIA. Ctrip mobile expects XIY in both directions.
+    src, dst = ("XIY" if code == "SIA" else code for code in (req.get("src"), req.get("dst")))
     if not all(isinstance(c, str) and c in w.CITIES for c in (src, dst)) or src == dst:
         raise Invalid("请从城市列表选择不同的出发地和目的地")
     start, end, cadence = (req.get(k) for k in ("start", "end", "cadence"))

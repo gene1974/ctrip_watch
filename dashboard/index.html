@@ -315,6 +315,7 @@ function credential(){
 }
 function cityCode(id){
  const value=$(id).value.trim().toUpperCase();
+ if(value==='SIA'||value==='西安 SIA')return 'XIY';
  return Object.keys(cities).find(c=>[c,cities[c],cities[c]+' '+c].includes(value));
 }
 for(const [code,name] of Object.entries(cities))$('cities').append(new Option('',name+' '+code));
@@ -407,10 +408,15 @@ const selected=()=>Object.hasOwn(trips,location.hash.slice(1))?location.hash.sli
 const cx=q=>q.flight.startsWith('CX');
 const arrival=q=>q.arrive+(q.next_day?'⁺¹':q.previous_day?'⁻¹':'');
 let route=selected(),trip=trips[route],cache,data,days=0,filter='',points=[],pointer=-1,activeAt=0,lastError=false;
+const visitedRoutes=new Set(),requestedRoutes=new Set();
 function chooseTrip(){
+  if(cache&&data)trip.view={filter,days,sort:$('sort').value,scroll:$('flights').scrollTop};
   route=selected();trip=trips[route];
   trip.hk=!trip.src||trip.src==='HKG'||trip.dst==='HKG';
-  filter=trip.hk?'':'all';
+  filter=trip.view?.filter??(trip.hk?'':'all');
+  days=trip.view?.days??0;
+  $('sort').value=trip.view?.sort??'price';
+  for(const b of $('range').children)b.setAttribute('aria-pressed',+b.dataset.days===days);
   $('stopFlight').hidden=!!snapshot||!trip.src;
   $('fareKind').hidden=!trip.domestic;
   document.querySelector('.route').classList.toggle('long',(trip.from+trip.to).length>5);
@@ -426,8 +432,12 @@ function chooseTrip(){
   set('source',(trip.domestic?'携程票面价':'携程手机版含税价')+(trip.hk?' · 国泰官网全天起价':'')+' · 采集时间为北京时间');
   document.title=trip.from+' → '+trip.to+' · '+trip.date+' 票价看板';
   document.querySelector('.book').href='https://flights.ctrip.com/online/list/oneway-'+codes.join('-').toLowerCase()+'?depdate='+trip.date+'&cabin=y&adult=1&child=0&infant=0';
-  $('flights').scrollTop=0;
   if(cache){data=cache.routes[route];choice();render()}
+  $('flights').scrollTop=trip.view?.scroll??0;
+  if(!snapshot&&cache&&!visitedRoutes.has(route)){
+    requestedRoutes.add(route);
+    refresh();
+  }
 }
 $('routes').onclick=e=>{
   const id=e.target.dataset.route;
@@ -656,17 +666,20 @@ $('export').onclick=()=>{
 async function refresh(){
   if($('refresh').disabled)return;
   $('refresh').disabled=true;
+  requestedRoutes.add(route);
   try{
     const r=snapshot||await fetch('routes.json',{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(res=>{if(!res.ok)throw Error();return res.json()});
     lastError=false;
     updateTabs(r.extra||{});
+    for(const id of requestedRoutes)if(r.routes[id])visitedRoutes.add(id);
+    visitedRoutes.add(selected());
     if(route!==selected()){cache=r;chooseTrip();return}
     const next=r.routes[route];
     const same=data&&JSON.stringify(data.direct?.at(-1))===JSON.stringify(next.direct?.at(-1))&&data.rows.length===next.rows.length&&JSON.stringify(data.rows.at(-1))===JSON.stringify(next.rows.at(-1));
     cache=r;data=next;
     if(!same){choice();render()}else status();
   }catch(e){lastError=true;status();if(!data)set('blank','暂时无法读取报价，请刷新重试。')}
-  finally{$('refresh').disabled=false;activeAt=Date.now()}
+  finally{requestedRoutes.clear();$('refresh').disabled=false;activeAt=Date.now()}
 }
 $('refresh').onclick=refresh;$('refresh').hidden=!!snapshot;
 chooseTrip();

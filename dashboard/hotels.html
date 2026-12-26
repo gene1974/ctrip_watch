@@ -88,10 +88,16 @@ dialog{max-width:min(400px,91vw);color:var(--ink)}dialog::backdrop{background:#0
 #stays button{flex:1 0 auto;min-width:128px;padding:8px 15px;border-radius:9px;color:#50697d;white-space:nowrap}
 #stays button[aria-pressed=true]{color:white;background:#087b78;box-shadow:0 2px 5px #00444122}
 #stays button:hover:not([aria-pressed=true]){background:#f8fbfc}
+#stays .cap{display:inline-block;margin-left:14px;padding:2px 9px;border-radius:7px;font-size:13px;font-weight:600;color:var(--teal);background:#fff}
+#stays button[aria-pressed=true] .cap{background:#fff2;color:white}
 #stays small{font-size:12px;font-weight:500;margin-left:12px}
 #stays button[aria-pressed=true] small{color:#d0f5ee}
 #occupancy{color:var(--sub);font-size:13px}
-@media(max-width:610px){#stays button{font-size:13px;padding:7px 9px}#stays small{display:block;margin:1px 0 0;font-size:11px}}
+@media(max-width:760px){
+ #stays button{font-size:14px;padding:7px 9px}
+ #stays small{display:block;margin:0;font-size:11px}
+ #stays .cap{display:block;width:fit-content;margin:4px auto 0;font-size:12px}
+}
 </style>
 <body><main>
 <header>
@@ -198,6 +204,8 @@ const same=(s,h,q)=>s.item.hotel===h.hotel&&group(s.q)===group(q)&&s.q.cancel===
 const storage='hotel-admin-v1',stayStorage='hotel-stay-v1';
 const stayKey=q=>q.start+'/'+q.end;
 let stay='',stays=new Map();
+const visited=new Set(),pendingVisits=new Set(),views=new Map();
+let revision=0;
 try{stay=sessionStorage.getItem(stayStorage)||''}catch{}
 let budgets={},editing=null;
 let key='',subs=[],results=null,page=1,jobs=0,toastTimer,pending=null,searching=false;
@@ -208,6 +216,7 @@ function toast(msg){
 }
 function fail(msg=''){$('error').textContent=msg;$('error').hidden=!msg}
 function lock(msg){
+ visited.clear();pendingVisits.clear();views.clear();revision++;
  key='';stay='';try{localStorage.removeItem(storage);sessionStorage.removeItem(stayStorage)}catch{}
  $('locked').hidden=false;$('workspace').hidden=$('logout').hidden=$('reload').hidden=true;
  $('lockText').textContent=msg;$('unlock').hidden=false;
@@ -251,26 +260,30 @@ function update(data,addedStay){
    buckets.get(k).push(sub);
  }
  stays=new Map([...buckets].sort(([a],[b])=>a.localeCompare(b)));
+ for(const k of views.keys())if(!stays.has(k)){views.delete(k);visited.delete(k)}
  const keys=[...stays.keys()];
  const next=stays.has(addedStay)?addedStay:stays.has(stay)?stay:
    keys.find(k=>k.slice(0,10)>=data.today)||keys.at(-1)||'';
+ if(next)visited.add(next);
  renderStays();
  chooseStay(next,!$('subscriptions').childElementCount||next!==stay);
  renderResults();
 }
 async function refresh(){
  if(!key||jobs||$('dialog').open||$('budgetDialog').open)return;
+ const version=revision;
  jobs++;
  try{
    const data=await call('list');
-   if(!key||jobs>1)return;
+   if(!key||jobs>1||revision!==version)return;
+   for(const k of pendingVisits)if(stays.has(k))visited.add(k);
    try{localStorage.setItem(storage,key)}catch{}
    $('locked').hidden=true;$('workspace').hidden=$('logout').hidden=$('reload').hidden=false;
    $('unlock').hidden=true;update(data);
  }catch(e){
    if($('workspace').hidden){$('lockText').textContent='未能解锁，请核对管理链接或稍后重试。';$('unlock').hidden=false}
    else toast('刷新失败，保留上次数据');
- }finally{jobs--}
+ }finally{pendingVisits.clear();jobs--}
 }
 function setEnd(){
  if(!$('start').value)return;
@@ -462,7 +475,7 @@ function card(h,q,s){
  return el;
 }
 async function change(op,body){
- jobs++;
+ revision++;jobs++;
  const addedStay=op==='add'&&results?stayKey(results.q):null;
  try{const data=await call(op,body);update(data,addedStay)}finally{jobs--}
 }
@@ -495,11 +508,20 @@ function renderStays(){
    const {start,end}=list[0].q;
    const nights=(Date.parse(end)-Date.parse(start))/86400000;
    const detail=nights+' 晚 · '+list.length+' 条订阅'+(start<$('start').min?' · 已结束':'');
+   const amount=budgets[start];
+   const cap='预算 '+(amount==null?'不限':money(amount).replace(/\.00$/,''));
    const btn=buttons.get(k)||create('button');
    btn.dataset.stay=k;
-   btn.setAttribute('aria-label',start+' 入住，'+end+' 退房，'+detail);
-   btn.replaceChildren(create('span','',label(start)+' → '+label(end)),create('small','',detail));
-   btn.onclick=()=>chooseStay(k,true);
+   btn.setAttribute('aria-label',start+' 入住，'+end+' 退房，'+detail+'，'+cap);
+   btn.replaceChildren(create('span','',label(start)+' → '+label(end)),create('small','',detail),create('span','cap',cap));
+   btn.onclick=()=>{
+     if(k!==stay)chooseStay(k,true);
+     if(!visited.has(k)){
+       // The list response covers all dates, including tabs opened during this request.
+       pendingVisits.add(k);
+       refresh();
+     }
+   };
    tabs.push(btn);
  }
  if(tabs.length!==buttons.size||tabs.some((b,i)=>bar.children[i]!==b))bar.replaceChildren(...tabs);
@@ -512,7 +534,8 @@ function revealStay(){
  if(inner.right>outer.right)bar.scrollLeft+=inner.right-outer.right+5;
 }
 function chooseStay(k,sync){
- if(k!==stay)hiddenLines.clear();
+ const previous=views.get(stay);
+ if(previous)previous.group=$('dates').value;
  stay=k;
  try{if(k)sessionStorage.setItem(stayStorage,k);else sessionStorage.removeItem(stayStorage)}catch{}
  const list=stays.get(k)||[],q=list[0]?.q;
@@ -524,8 +547,16 @@ function chooseStay(k,sync){
  if(sync)revealStay();
  showBudgets();
  $('empty').hidden=!!list.length;$('trend').hidden=!list.length;
- $('subscriptions').replaceChildren(...list.map(s=>card(s.item,s.q,s)));
- const prev=$('dates').value,groups=new Map(list.map(s=>[group(s.q),s.q]));
+ const view=views.get(k)||{hidden:new Set(),cards:[]};
+ const signature=JSON.stringify([list,budgets[q?.start]]);
+ if(view.signature!==signature){
+   view.cards=list.map(s=>card(s.item,s.q,s));
+   view.signature=signature;
+ }
+ if(k)views.set(k,view);
+ hiddenLines=view.hidden;
+ $('subscriptions').replaceChildren(...view.cards);
+ const prev=view.group,groups=new Map(list.map(s=>[group(s.q),s.q]));
  $('dates').replaceChildren(...[...groups].map(([id,item])=>new Option(guests(item),id)));
  if(groups.has(prev))$('dates').value=prev;
  $('dates').hidden=groups.size<2;
@@ -533,7 +564,7 @@ function chooseStay(k,sync){
  $('occupancy').textContent=q?guests(q):'';
  draw();
 }
-const hiddenLines=new Set();
+let hiddenLines=new Set();
 const palette=['#00877d','#d16b36','#5559b9','#1981c3','#b84073','#8a7421'];
 let coords=[],pointer=-1;
 function draw(){

@@ -37,6 +37,9 @@ const fmt=n=>'¥'+n.toLocaleString('en-US');
      await t.setViewportSize({width:w,height:h});
      await t.waitForTimeout(150);
      if([1320,390,320].includes(w))await t.screenshot({path:'dashboard-'+prefix+w+'.png',fullPage:true});
+     const hotel=await t.locator('#hotelLink').boundingBox(),add=await t.locator('#addFlight').boundingBox();
+     const gap=add.x-hotel.x-hotel.width;
+     assert(gap>=0&&gap<=8&&hotel.y===add.y&&add.x+add.width<=w,'adjacent actions '+w);
      assert(await t.evaluate(()=>document.body.scrollWidth<=innerWidth),'overflow '+id+' '+w);
    }
    console.log(id,rows.length,q.length,await read('allPrice'),await read('cxPrice'),await read('gap'));

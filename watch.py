@@ -235,9 +235,7 @@ def format_alert(route, quote, previous_low, now, *, cx_previous=None, route_bes
     if cx_previous is not None:
         title += " · 国泰新低" if previous_low is None else " · 航线及国泰新低"
         body += f"国泰此前最低：¥{cx_previous}。\n"
-        gap = price - route_best
-        body += (f"本次航线最低：¥{route_best}，国泰高 ¥{gap}。\n" if gap
-                 else "本次国泰也是航线最低价。\n")
+        body += f"本次航线最低：¥{route_best}，国泰最低：¥{price}。\n"
     body += f"采集时间：{now:%m-%d %H:%M} 携程手机版"
     if route.domestic:
         body += " · 票面价，未含税费"

@@ -129,7 +129,8 @@ def test_cathay_only_and_combined(data):
     send.assert_called_once()
     assert "国泰新低" in send.call_args.args[0]
     body = send.call_args.args[1]
-    assert "国泰此前最低：¥2200。" in body and "¥1500，国泰高 ¥500" in body
+    assert "国泰此前最低：¥2200。" in body
+    assert "本次航线最低：¥1500，国泰最低：¥2000。" in body.splitlines()
     assert state["notified_low"] == 1500
     watch.process(state, now, others, send)
     cx["price"] = 2100
@@ -143,6 +144,7 @@ def test_cathay_only_and_combined(data):
     assert state["notified_low"] == state["cx_low"] == 1400
     assert "航线及国泰新低" in send.call_args.args[0]
     assert "国泰此前最低：¥2000" in send.call_args.args[1]
+    assert "本次航线最低：¥1400，国泰最低：¥1400。" in send.call_args.args[1].splitlines()
 
 
 def test_separate_drops_retry_independently(data):
